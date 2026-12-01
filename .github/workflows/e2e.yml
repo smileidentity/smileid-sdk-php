@@ -42,3 +42,18 @@ jobs:
         # --fail-on-skipped/--fail-on-incomplete turn that into a failure
         # instead of grepping the summary for a hard-coded test count.
         run: vendor/bin/phpunit --group e2e --fail-on-skipped --fail-on-incomplete
+
+  # A failed nightly run opens (or comments on) an issue here and posts to
+  # #notifications. The next passing nightly run closes it. Runs on push have
+  # their own checks, so the report ignores them.
+  report:
+    needs: [e2e]
+    if: ${{ !cancelled() }}
+    permissions:
+      issues: write
+    uses: smileidentity/central-workflows/.github/workflows/scheduled-run-status.yml@1265933fb0d553909144c2f4c0a7041ea701f245 # main
+    with:
+      failed: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+      team: team:sdk
+    secrets:
+      slack-webhook-url: ${{ secrets.SDK_ALERTS_SLACK_WEBHOOK_URL }}
