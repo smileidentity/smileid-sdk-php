@@ -11,6 +11,6 @@ final class VersionTest extends TestCase
 {
     public function testVersionConstant(): void
     {
-        $this->assertSame('13.2.0', Version::VERSION);
+        $this->assertSame('13.3.0', Version::VERSION);
     }
 }
