@@ -403,6 +403,15 @@ $idStatus = $smile->services->idStatus(country: 'NG', idType: 'NIN');
 $idStatus->lastKnownStatus;   // "online"
 ```
 
+### Reset an ID number's rate limit
+
+When too many requests for one ID number get a 429, clear the block. It succeeds whether or not the number was blocked.
+
+```php
+$reset = $smile->services->resetIdNumberRateLimit(country: 'NG', idType: 'BVN', idNumber: '00000000000');
+$reset->message;   // "Rate limit reset successful"
+```
+
 ### AML screening
 
 Screen a name against sanctions, PEP and adverse-media lists. `countries` is a list of uppercase ISO 3166-1 alpha-2 codes. The result goes to your callback URL.

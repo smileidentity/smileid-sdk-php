@@ -623,6 +623,51 @@ final class GoldenFixtureTest extends TestCase
         self::assertSame('online', $response->lastKnownStatus);
     }
 
+    public function testResetIdNumberRateLimitGoldenRequest(): void
+    {
+        $mock = new MockClient([
+            MockClient::tokenResponse(),
+            new Response(200, [], (string) json_encode(['message' => 'Rate limit reset successful', 'status' => 'OK'])),
+        ]);
+
+        $response = $mock->client->services->resetIdNumberRateLimit(country: 'NG', idType: 'BVN', idNumber: '00000000000');
+
+        // No product claim: the token request has no body at all.
+        self::assertSame('', (string) $mock->request(0)->getBody());
+        $request = $mock->request(1);
+        self::assertSame('POST', $request->getMethod());
+        self::assertSame('https://testapi.smileidentity.com/v3/services/id_number_rate_limit_reset', (string) $request->getUri());
+        self::assertNotSame('', $request->getHeaderLine('SmileID-Token'));
+        self::assertStringStartsWith('multipart/form-data', $request->getHeaderLine('Content-Type'));
+        $parts = MultipartParser::parse($request);
+        self::assertSame('NG', MultipartParser::named($parts, 'country')[0]['body']);
+        self::assertSame('BVN', MultipartParser::named($parts, 'id_type')[0]['body']);
+        self::assertSame('00000000000', MultipartParser::named($parts, 'id_number')[0]['body']);
+        self::assertCount(3, $parts);
+
+        self::assertSame('Rate limit reset successful', $response->message);
+        self::assertSame('OK', $response->status);
+    }
+
+    public function testResetIdNumberRateLimitRejectsBlankFields(): void
+    {
+        $mock = new MockClient([]);
+
+        $this->expectException(\SmileIdentity\Errors\ValidationError::class);
+        $this->expectExceptionMessage('idNumber is required.');
+        $mock->client->services->resetIdNumberRateLimit(country: 'NG', idType: 'BVN', idNumber: ' ');
+    }
+
+    public function testResetIdNumberRateLimitMissingFieldsParseAsEmpty(): void
+    {
+        $mock = new MockClient([MockClient::tokenResponse(), new Response(200, [], '{}')]);
+
+        $response = $mock->client->services->resetIdNumberRateLimit('NG', 'BVN', '1');
+
+        self::assertSame('', $response->message);
+        self::assertSame('', $response->status);
+    }
+
     public function testPartnerParamsAndMetadataAreJsonParts(): void
     {
         $mock = new MockClient([MockClient::tokenResponse(), MockClient::acceptedResponse()]);

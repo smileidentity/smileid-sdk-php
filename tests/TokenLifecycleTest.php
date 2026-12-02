@@ -230,6 +230,7 @@ final class TokenLifecycleTest extends TestCase
                 reportedBy: 'risk@partner.example',
             )],
             'id_status' => ['id_status', fn (Client $c) => $c->services->idStatus('NG', 'NIN')],
+            'id_number_rate_limit_reset' => ['id_number_rate_limit_reset', fn (Client $c) => $c->services->resetIdNumberRateLimit('NG', 'BVN', '00000000000')],
         ];
     }
 

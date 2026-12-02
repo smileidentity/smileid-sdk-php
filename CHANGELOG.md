@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `services->resetIdNumberRateLimit` for
+  `POST /v3/services/id_number_rate_limit_reset`, returning a
+  `RateLimitResetResponse`. Its token carries no product claim (spec v3.1254.0).
+
 ## [13.3.0] - 2026-12-01
 
 ### Added
