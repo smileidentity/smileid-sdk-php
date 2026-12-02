@@ -620,6 +620,32 @@ final class Operations
     }
 
     /**
+     * POST /v3/services/id_number_rate_limit_reset. The token carries no
+     * product claim.
+     *
+     * @return array<string, mixed>
+     */
+    public static function resetIdNumberRateLimit(
+        Transport $transport,
+        string $country,
+        string $idType,
+        string $idNumber,
+    ): array {
+        return $transport->send(new ApiRequest(
+            method: 'POST',
+            path: '/v3/services/id_number_rate_limit_reset',
+            authenticated: true,
+            idempotent: false,
+            multipart: [
+                Multipart::scalar('country', $country),
+                Multipart::scalar('id_type', $idType),
+                Multipart::scalar('id_number', $idNumber),
+            ],
+            bodyKind: ApiRequest::BODY_MULTIPART,
+        ));
+    }
+
+    /**
      * POST /v3/aml and POST /v3/aml/sync (One-Time AML). The sync variant may
      * carry an idempotency key, which also makes the call safe to retry.
      *
