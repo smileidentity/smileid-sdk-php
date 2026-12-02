@@ -6,7 +6,9 @@ namespace SmileIdentity\Client\Resources;
 
 use SmileIdentity\Client\Transport;
 use SmileIdentity\Generated\Models\BankCodesResponse;
+use SmileIdentity\Errors\ValidationError;
 use SmileIdentity\Generated\Models\IdStatusResponse;
+use SmileIdentity\Generated\Models\RateLimitResetResponse;
 use SmileIdentity\Generated\Models\SupportedDocumentsResponse;
 use SmileIdentity\Generated\Models\SupportedIdTypesResponse;
 use SmileIdentity\Generated\Operations\Operations;
@@ -45,5 +47,22 @@ final class ServicesResource
     public function idStatus(string $country, string $idType): IdStatusResponse
     {
         return IdStatusResponse::fromArray(Operations::idStatus($this->transport, $country, $idType));
+    }
+
+    /**
+     * Clear the rate limit block on one ID number. Succeeds whether or not
+     * the number was blocked. Resets your own account's count only.
+     */
+    public function resetIdNumberRateLimit(string $country, string $idType, string $idNumber): RateLimitResetResponse
+    {
+        foreach (['country' => $country, 'idType' => $idType, 'idNumber' => $idNumber] as $name => $value) {
+            if (trim($value) === '') {
+                throw new ValidationError($name . ' is required.');
+            }
+        }
+
+        return RateLimitResetResponse::fromArray(
+            Operations::resetIdNumberRateLimit($this->transport, $country, $idType, $idNumber),
+        );
     }
 }
