@@ -553,6 +553,146 @@ final class TokenLifecycleTest extends TestCase
         self::assertCount(0, $mock->history);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function documentMethods(): iterable
+    {
+        yield 'verify' => ['verify', 'document_verification'];
+        yield 'verifyEnhanced' => ['verifyEnhanced', 'enhanced_document_verification'];
+        yield 'verifyResidency' => ['verifyResidency', 'residency_document_verification'];
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     */
+    private static function document(Client $client, string $method, array $overrides): mixed
+    {
+        $args = array_merge([
+            'selfieImage' => self::FAKE_JPEG,
+            'livenessImages' => self::livenessImages(),
+            'document' => self::FAKE_JPEG,
+            'consent' => self::consent(),
+            'country' => 'NG',
+            'userDetails' => self::userDetails(),
+        ], $overrides);
+        if ($method === 'verifyEnhanced') {
+            $args['idType'] = 'PASSPORT';
+        }
+        if ($method === 'verifyResidency') {
+            $args['visa'] = self::FAKE_JPEG;
+        }
+
+        return $client->documents->{$method}(...$args);
+    }
+
+    #[DataProvider('documentMethods')]
+    public function testDocumentEnrolledImageGrantIsBoundToTheJobToken(string $method, string $product): void
+    {
+        $mock = new MockClient([MockClient::tokenResponse(), MockClient::acceptedResponse()]);
+
+        // A selfie passed with the grant is ignored by the API, so it is not sent;
+        // liveness images still are, to be checked against the enrolled selfie.
+        self::document($mock->client, $method, ['useEnrolledImage' => true, 'userId' => 'user-1']);
+
+        self::assertSame(
+            ['user_id' => 'user-1', 'product' => $product, 'use_enrolled_image' => 'true'],
+            $this->claims($mock->request(0)),
+        );
+
+        $jobParts = MultipartParser::parse($mock->request(1));
+        self::assertSame('/v3/' . $product, $mock->request(1)->getUri()->getPath());
+        self::assertSame('user-1', $mock->request(1)->getHeaderLine('User-ID'));
+        self::assertCount(0, MultipartParser::named($jobParts, 'selfie_image'));
+        self::assertCount(0, MultipartParser::named($jobParts, 'use_enrolled_image'));
+        self::assertCount(7, MultipartParser::named($jobParts, 'liveness_images'));
+        self::assertCount(1, MultipartParser::named($jobParts, 'document'));
+    }
+
+    #[DataProvider('documentMethods')]
+    public function testDocumentEnrolledImageGrantWithoutImages(string $method, string $product): void
+    {
+        $mock = new MockClient([MockClient::tokenResponse(), MockClient::acceptedResponse()]);
+
+        self::document($mock->client, $method, [
+            'selfieImage' => null,
+            'livenessImages' => null,
+            'useEnrolledImage' => true,
+            'userId' => 'user-1',
+        ]);
+
+        self::assertSame(
+            ['user_id' => 'user-1', 'product' => $product, 'use_enrolled_image' => 'true'],
+            $this->claims($mock->request(0)),
+        );
+        $jobParts = array_column(MultipartParser::parse($mock->request(1)), 'name');
+        self::assertSame([], array_intersect($jobParts, ['use_enrolled_image', 'selfie_image', 'liveness_images']));
+    }
+
+    #[DataProvider('documentMethods')]
+    public function testDocumentWithoutGrantSendsNoGrantAndKeepsTheSelfie(string $method, string $product): void
+    {
+        $mock = new MockClient([MockClient::tokenResponse(), MockClient::acceptedResponse()]);
+
+        self::document($mock->client, $method, ['userId' => 'user-1']);
+
+        self::assertSame(['user_id' => 'user-1', 'product' => $product], $this->claims($mock->request(0)));
+        self::assertCount(1, MultipartParser::named(MultipartParser::parse($mock->request(1)), 'selfie_image'));
+    }
+
+    /**
+     * @return iterable<string, array{string, ?string}>
+     */
+    public static function documentGrantsWithoutAUser(): iterable
+    {
+        foreach (self::documentMethods() as $label => [$method]) {
+            yield "{$label} null" => [$method, null];
+            yield "{$label} empty" => [$method, ''];
+        }
+    }
+
+    #[DataProvider('documentGrantsWithoutAUser')]
+    public function testDocumentEnrolledImageGrantRequiresUserId(string $method, ?string $userId): void
+    {
+        $mock = new MockClient([]);
+
+        try {
+            self::document($mock->client, $method, ['useEnrolledImage' => true, 'userId' => $userId]);
+            self::fail('Expected ValidationError');
+        } catch (ValidationError $e) {
+            self::assertStringContainsString('user_id is required when use_enrolled_image is true', $e->getMessage());
+        }
+
+        self::assertCount(0, $mock->history);
+    }
+
+    /**
+     * @return iterable<string, array{string, mixed}>
+     */
+    public static function documentNonBoolGrants(): iterable
+    {
+        foreach (self::documentMethods() as $label => [$method]) {
+            foreach (self::nonBoolGrants() as $kind => [$value]) {
+                yield "{$label} {$kind}" => [$method, $value];
+            }
+        }
+    }
+
+    #[DataProvider('documentNonBoolGrants')]
+    public function testDocumentGrantAcceptsOnlyABool(string $method, mixed $value): void
+    {
+        $mock = new MockClient([]);
+
+        try {
+            self::document($mock->client, $method, ['useEnrolledImage' => $value, 'userId' => 'user-1']);
+            self::fail('Expected ValidationError');
+        } catch (ValidationError $e) {
+            self::assertStringContainsString('use_enrolled_image must be a bool', $e->getMessage());
+        }
+
+        self::assertCount(0, $mock->history);
+    }
+
     public function testUnauthenticatedServicesCallsNeverFetchToken(): void
     {
         $mock = new MockClient([

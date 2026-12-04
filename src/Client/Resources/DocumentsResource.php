@@ -19,7 +19,14 @@ use SmileIdentity\Helpers\UserDetails;
  * documents.verifyEnhanced → POST /v3/enhanced_document_verification
  * documents.verifyResidency → POST /v3/residency_document_verification
  *
- * All require the SmileID-Partner-ID header.
+ * All require the SmileID-Partner-ID header. The selfie and liveness images
+ * may be null: the spec makes them optional, and the API requires them unless
+ * the job's token grants use_enrolled_image.
+ *
+ * With `useEnrolledImage: true` the document is compared against `userId`'s
+ * enrolled selfie. The grant is bound into this job's token, which names
+ * `userId`; the selfie image is not sent, and liveness images, when given,
+ * are checked against the enrolled selfie.
  */
 final class DocumentsResource
 {
@@ -30,17 +37,18 @@ final class DocumentsResource
     }
 
     /**
-     * @param BinaryInput|string|resource $selfieImage
-     * @param array<int, BinaryInput|string|resource> $livenessImages 6–8 images
+     * @param BinaryInput|string|resource|null $selfieImage null leaves it out; the API requires it unless the token grants use_enrolled_image
+     * @param array<int, BinaryInput|string|resource>|null $livenessImages 6–8 images; null leaves them out; the API requires them unless the token grants use_enrolled_image
      * @param BinaryInput|string|resource $document
      * @param array<string, mixed> $userDetails
      * @param BinaryInput|string|resource|null $documentBack
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param bool $useEnrolledImage only a literal true grants; requires userId
      */
     public function verify(
         mixed $selfieImage,
-        array $livenessImages,
+        ?array $livenessImages,
         mixed $document,
         Consent $consent,
         string $country,
@@ -51,6 +59,7 @@ final class DocumentsResource
         ?array $partnerParams = null,
         ?array $metadata = null,
         ?string $userId = null,
+        mixed $useEnrolledImage = false,
     ): AcceptedResponse {
         return $this->submit(
             enhanced: false,
@@ -66,21 +75,23 @@ final class DocumentsResource
             partnerParams: $partnerParams,
             metadata: $metadata,
             userId: $userId,
+            useEnrolledImage: $useEnrolledImage,
         );
     }
 
     /**
-     * @param BinaryInput|string|resource $selfieImage
-     * @param array<int, BinaryInput|string|resource> $livenessImages 6–8 images
+     * @param BinaryInput|string|resource|null $selfieImage null leaves it out; the API requires it unless the token grants use_enrolled_image
+     * @param array<int, BinaryInput|string|resource>|null $livenessImages 6–8 images; null leaves them out; the API requires them unless the token grants use_enrolled_image
      * @param BinaryInput|string|resource $document
      * @param array<string, mixed> $userDetails
      * @param BinaryInput|string|resource|null $documentBack
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param bool $useEnrolledImage only a literal true grants; requires userId
      */
     public function verifyEnhanced(
         mixed $selfieImage,
-        array $livenessImages,
+        ?array $livenessImages,
         mixed $document,
         Consent $consent,
         string $country,
@@ -91,6 +102,7 @@ final class DocumentsResource
         ?array $partnerParams = null,
         ?array $metadata = null,
         ?string $userId = null,
+        mixed $useEnrolledImage = false,
     ): AcceptedResponse {
         return $this->submit(
             enhanced: true,
@@ -106,6 +118,7 @@ final class DocumentsResource
             partnerParams: $partnerParams,
             metadata: $metadata,
             userId: $userId,
+            useEnrolledImage: $useEnrolledImage,
         );
     }
 
@@ -113,18 +126,19 @@ final class DocumentsResource
      * Residency document verification: a passport plus the visa endorsed in it.
      * The API accepts only id_type PASSPORT, which is the default.
      *
-     * @param BinaryInput|string|resource $selfieImage
-     * @param array<int, BinaryInput|string|resource> $livenessImages 6–8 images
+     * @param BinaryInput|string|resource|null $selfieImage null leaves it out; the API requires it unless the token grants use_enrolled_image
+     * @param array<int, BinaryInput|string|resource>|null $livenessImages 6–8 images; null leaves them out; the API requires them unless the token grants use_enrolled_image
      * @param BinaryInput|string|resource $document
      * @param BinaryInput|string|resource $visa
      * @param array<string, mixed> $userDetails
      * @param BinaryInput|string|resource|null $documentBack
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param bool $useEnrolledImage only a literal true grants; requires userId
      */
     public function verifyResidency(
         mixed $selfieImage,
-        array $livenessImages,
+        ?array $livenessImages,
         mixed $document,
         mixed $visa,
         Consent $consent,
@@ -136,18 +150,20 @@ final class DocumentsResource
         ?array $partnerParams = null,
         ?array $metadata = null,
         ?string $userId = null,
+        mixed $useEnrolledImage = false,
     ): AcceptedResponse {
         if ($idType !== 'PASSPORT') {
             throw new ValidationError('idType must be PASSPORT for residency document verification.');
         }
+        $transport = $this->transportFor($useEnrolledImage, $userId);
         UserDetails::validate($userDetails);
         Url::requireHttpsCallback($callbackUrl);
 
-        $data = Operations::residencyDocumentVerification($this->transport, [
+        $data = Operations::residencyDocumentVerification($transport, [
             'country' => $country,
             'id_type' => $idType,
             'callback_url' => $callbackUrl ?? $this->config->defaultCallbackUrl,
-            'selfie_image' => $selfieImage,
+            'selfie_image' => $useEnrolledImage ? null : $selfieImage,
             'document' => $document,
             'document_back' => $documentBack,
             'visa' => $visa,
@@ -162,8 +178,8 @@ final class DocumentsResource
     }
 
     /**
-     * @param BinaryInput|string|resource $selfieImage
-     * @param array<int, BinaryInput|string|resource> $livenessImages
+     * @param BinaryInput|string|resource|null $selfieImage
+     * @param array<int, BinaryInput|string|resource>|null $livenessImages
      * @param BinaryInput|string|resource $document
      * @param array<string, mixed> $userDetails
      * @param BinaryInput|string|resource|null $documentBack
@@ -173,7 +189,7 @@ final class DocumentsResource
     private function submit(
         bool $enhanced,
         mixed $selfieImage,
-        array $livenessImages,
+        ?array $livenessImages,
         mixed $document,
         Consent $consent,
         string $country,
@@ -184,15 +200,17 @@ final class DocumentsResource
         ?array $partnerParams,
         ?array $metadata,
         ?string $userId,
+        mixed $useEnrolledImage,
     ): AcceptedResponse {
+        $transport = $this->transportFor($useEnrolledImage, $userId);
         UserDetails::validate($userDetails);
         Url::requireHttpsCallback($callbackUrl);
 
-        $data = Operations::documentVerification($this->transport, [
+        $data = Operations::documentVerification($transport, [
             'country' => $country,
             'id_type' => $idType,
             'callback_url' => $callbackUrl ?? $this->config->defaultCallbackUrl,
-            'selfie_image' => $selfieImage,
+            'selfie_image' => $useEnrolledImage ? null : $selfieImage,
             'document' => $document,
             'document_back' => $documentBack,
             'liveness_images' => $livenessImages,
@@ -203,5 +221,26 @@ final class DocumentsResource
         ], $userId, $enhanced);
 
         return AcceptedResponse::fromArray($data);
+    }
+
+    /**
+     * The transport for this job: with the use_enrolled_image grant bound into
+     * its token when asked, which needs the user the grant is for.
+     *
+     * @phpstan-assert bool $useEnrolledImage
+     */
+    private function transportFor(mixed $useEnrolledImage, ?string $userId): Transport
+    {
+        if (!is_bool($useEnrolledImage)) {
+            throw new ValidationError('use_enrolled_image must be a bool.');
+        }
+        if (!$useEnrolledImage) {
+            return $this->transport;
+        }
+        if ($userId === null || $userId === '') {
+            throw new ValidationError('user_id is required when use_enrolled_image is true.');
+        }
+
+        return $this->transport->withEnrolledImageGrant();
     }
 }

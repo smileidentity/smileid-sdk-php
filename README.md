@@ -213,6 +213,23 @@ $accepted = $smile->documents->verify(
 );
 ```
 
+To compare the document against a user's enrolled selfie instead of a fresh capture, pass `useEnrolledImage: true` and the enrolled `userId`. This works on all three document methods. The grant is bound into the job's token. Without a `userId` the SDK throws a `ValidationError` before anything is sent. With the grant the SDK does not send `selfieImage`, because the API would ignore it. `livenessImages` may be `null`, or sent to be checked against the enrolled selfie. If the user has no enrolled selfie, the job ends with status `error`.
+
+```php
+$accepted = $smile->documents->verify(
+    selfieImage: null,
+    livenessImages: null,
+    document: '/tmp/passport.jpg',
+    consent: $consent,
+    country: 'NG',
+    userDetails: $userDetails,
+    userId: 'user-123',
+    useEnrolledImage: true,
+);
+```
+
+`selfieImage` and `livenessImages` accept `null` on all three document methods, which leaves them out of the request. Without the `useEnrolledImage` grant the API requires them, so it rejects a job sent without them.
+
 ### Enhanced document verification
 
 The same as document verification, but `idType` is required and the document is also checked against the issuing authority.
@@ -560,7 +577,7 @@ try {
 
 ## Retries
 
-The SDK retries idempotent operations only: status and services reads, and the token fetch made before each request. It retries on connection errors, 408, 429 and 5xx, honours the `Retry-After` header, and never retries a 409. Verification submissions are never retried automatically, except `aml->oneTimeSync` when you pass an `idempotencyKey` — a connection failure surfaces as `ConnectionError` and you decide whether to resubmit.
+The SDK retries idempotent operations only: status and services reads, and the token fetch made before each request. It retries on connection errors, 408, 429 and 5xx, honours the `Retry-After` header up to 60 seconds, and never retries a 409. Without `Retry-After` it waits 0.5 seconds before the first retry and doubles the wait for each retry after that, plus up to 100 ms of random jitter. Verification submissions are never retried automatically, except `aml->oneTimeSync` when you pass an `idempotencyKey` — a connection failure surfaces as `ConnectionError` and you decide whether to resubmit.
 
 ## Telemetry
 

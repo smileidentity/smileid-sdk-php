@@ -45,7 +45,8 @@ final class Transport
 
     /**
      * A transport whose tokens carry the use_enrolled_image grant, authorising a
-     * captureless Biometric KYC; the grant is never sent in the job body.
+     * captureless Biometric KYC or a Document Verification against the
+     * enrolled selfie; the grant is never sent in the job body.
      */
     public function withEnrolledImageGrant(): self
     {
@@ -292,6 +293,11 @@ final class Transport
 
     private const MAX_RETRY_AFTER_SECONDS = 60.0;
 
+    /**
+     * Seconds to wait before retry number $attempt: Retry-After when the
+     * response sends it (capped at 60 s), otherwise 0.5 s doubled for each
+     * attempt plus up to 100 ms of jitter.
+     */
     private function backoffSeconds(int $attempt, ?ResponseInterface $response): float
     {
         if ($response !== null) {
@@ -301,7 +307,7 @@ final class Transport
             }
         }
 
-        $base = 0.2 * (2 ** ($attempt - 1));
+        $base = 0.5 * (2 ** ($attempt - 1));
         $jitter = (mt_rand(0, 100) / 1000);
 
         return $base + $jitter;
