@@ -49,6 +49,25 @@ final class RetryPolicyTest extends TestCase
         self::assertCount(1, $mock->sleeps);
     }
 
+    public function testBackoffStartsAtHalfASecondAndDoubles(): void
+    {
+        $mock = new MockClient([
+            MockClient::tokenResponse(),
+            new Response(503, [], '{"status":"Service Unavailable","message":"try later"}'),
+            new Response(503, [], '{"status":"Service Unavailable","message":"try later"}'),
+            new Response(200, [], '{"status":"clear","job_id":"job_1","user_id":"user_1","message":"Job completed"}'),
+        ]);
+
+        $mock->client->verifications->retrieve('job_1');
+
+        // 0.5 s then 1 s, each plus up to 100 ms of jitter.
+        self::assertCount(2, $mock->sleeps);
+        self::assertGreaterThanOrEqual(0.5, $mock->sleeps[0]);
+        self::assertLessThanOrEqual(0.6, $mock->sleeps[0]);
+        self::assertGreaterThanOrEqual(1.0, $mock->sleeps[1]);
+        self::assertLessThanOrEqual(1.1, $mock->sleeps[1]);
+    }
+
     public function testRetryAfterHeaderIsHonoured(): void
     {
         $mock = new MockClient([
