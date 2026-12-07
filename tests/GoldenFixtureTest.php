@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SmileIdentity\Tests;
 
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SmileIdentity\Consent;
 use SmileIdentity\Helpers\BinaryInput;
@@ -262,6 +263,50 @@ final class GoldenFixtureTest extends TestCase
         self::assertSame('image/png', MultipartParser::named($parts, 'visa')[0]['contentType']);
         self::assertCount(1, MultipartParser::named($parts, 'document'));
         self::assertCount(6, MultipartParser::named($parts, 'liveness_images'));
+    }
+
+    /**
+     * The spec makes selfie_image and liveness_images optional on all three
+     * document endpoints (the API requires them unless the token grants
+     * use_enrolled_image). Null leaves both parts out; the SDK sends the job.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function documentMethodsWithoutImages(): iterable
+    {
+        yield 'verify' => ['verify', '/v3/document_verification'];
+        yield 'verifyEnhanced' => ['verifyEnhanced', '/v3/enhanced_document_verification'];
+        yield 'verifyResidency' => ['verifyResidency', '/v3/residency_document_verification'];
+    }
+
+    #[DataProvider('documentMethodsWithoutImages')]
+    public function testDocumentVerificationWithoutSelfieOrLivenessImages(string $method, string $path): void
+    {
+        $mock = new MockClient([MockClient::tokenResponse(), MockClient::acceptedResponse('accepted')]);
+
+        $args = [
+            'selfieImage' => null,
+            'livenessImages' => null,
+            'document' => self::FAKE_JPEG,
+            'consent' => $this->consent(),
+            'country' => 'NG',
+            'userDetails' => $this->userDetails(),
+        ];
+        if ($method === 'verifyEnhanced') {
+            $args['idType'] = 'PASSPORT';
+        }
+        if ($method === 'verifyResidency') {
+            $args['visa'] = self::FAKE_JPEG;
+        }
+        $mock->client->documents->{$method}(...$args);
+
+        $request = $mock->request(1);
+        self::assertSame('https://testapi.smileidentity.com' . $path, (string) $request->getUri());
+
+        $parts = MultipartParser::parse($request);
+        self::assertCount(0, MultipartParser::named($parts, 'selfie_image'));
+        self::assertCount(0, MultipartParser::named($parts, 'liveness_images'));
+        self::assertCount(1, MultipartParser::named($parts, 'document'));
     }
 
     public function testResidencyDocumentVerificationRejectsOtherIdTypes(): void

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `documents->verify`, `documents->verifyEnhanced` and
+  `documents->verifyResidency` take `useEnrolledImage: true` with a `userId`
+  to compare the document against the user's enrolled selfie. The grant is
+  bound into the job's token, the selfie image is not sent, and liveness images
+  are optional.
+
+### Changed
+
+- `documents->verify`, `documents->verifyEnhanced` and
+  `documents->verifyResidency` accept `null` for `selfieImage` and
+  `livenessImages` and leave them out of the request, as the spec allows. The
+  API still requires them unless the job's token grants `use_enrolled_image`.
+- Retries without a `Retry-After` header now wait 0.5 seconds before the first
+  retry instead of 0.2 seconds, doubling for each retry after that, to match
+  the other Smile ID SDKs.
+
 ## [13.4.0] - 2026-12-02
 
 ### Added
