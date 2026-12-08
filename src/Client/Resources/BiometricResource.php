@@ -28,6 +28,10 @@ final class BiometricResource
     }
 
     /**
+     * user_id goes in the body. With `allowNewEnroll: true` a passing job
+     * replaces the enrolled user's selfie; it needs `userId` and is bound into
+     * this job's token, never sent in the body.
+     *
      * @param BinaryInput|string|resource $selfieImage
      * @param array<int, BinaryInput|string|resource> $livenessImages 6–8 images
      * @param array<string, mixed> $userDetails
@@ -49,8 +53,9 @@ final class BiometricResource
         UserDetails::validate($userDetails);
         Url::requireHttpsCallback($callbackUrl);
 
-        $data = Operations::registration($this->transport, [
-            'allow_new_enroll' => $allowNewEnroll,
+        self::requireUserIdForAllowNewEnroll($allowNewEnroll, $userId);
+
+        $data = Operations::registration($allowNewEnroll === true ? $this->transport->withAllowNewEnrollGrant() : $this->transport, [
             'sandbox_result' => $sandboxResult,
             'callback_url' => $callbackUrl ?? $this->config->defaultCallbackUrl,
             'selfie_image' => $selfieImage,
@@ -131,9 +136,10 @@ final class BiometricResource
 
         // comparison_image_type is passed through verbatim: the server owns
         // that 400 (fleet decision).
-        $data = Operations::compare($this->transport, [
+        self::requireUserIdForAllowNewEnroll($allowNewEnroll, $userId);
+
+        $data = Operations::compare($allowNewEnroll === true ? $this->transport->withAllowNewEnrollGrant() : $this->transport, [
             'comparison_image_type' => $comparisonImageType,
-            'allow_new_enroll' => $allowNewEnroll,
             'user_id_body' => $userId,
             'sandbox_result' => $sandboxResult,
             'callback_url' => $callbackUrl ?? $this->config->defaultCallbackUrl,
@@ -147,5 +153,16 @@ final class BiometricResource
         ]);
 
         return AcceptedResponse::fromArray($data);
+    }
+
+    /**
+     * allow_new_enroll is a token grant bound to one user, so it needs user_id.
+     * Checked before the images are read into the request body.
+     */
+    private static function requireUserIdForAllowNewEnroll(?bool $allowNewEnroll, ?string $userId): void
+    {
+        if ($allowNewEnroll === true && ($userId === null || trim($userId) === '')) {
+            throw new ValidationError('user_id is required when allow_new_enroll is true.');
+        }
     }
 }

@@ -306,6 +306,8 @@ $accepted = $smile->biometric->enroll(
 );
 ```
 
+To let a passing job replace the selfie of a user who is already enrolled, pass `allowNewEnroll: true` and that user's `userId`. `biometric->compare` takes the same option. The SDK sends it on the token request, the only place the API accepts it. Without a `userId` it throws a `ValidationError` before anything is sent.
+
 ### Biometric authentication
 
 Authenticate a returning user against a fresh selfie and liveness capture. `userId` must match an enrollee.
@@ -342,6 +344,7 @@ $status = $smile->verifications->retrieve($accepted->jobId);
 $status->status;      // "processing", "not_found", or the decision: "clear", "block", "attention", "error"
 $status->isComplete;  // true when terminal, i.e. neither processing nor not_found
 $status->message;     // e.g. "Job completed"
+$status->createdAt;   // when the API generated this response, e.g. "2026-07-07T12:34:56.000Z"
 ```
 
 A job that is not found returns a `JobStatus` with `status` of `not_found` rather than throwing, so you can poll a job that has not landed yet.
@@ -418,6 +421,10 @@ Check whether an ID authority is currently reachable.
 ```php
 $idStatus = $smile->services->idStatus(country: 'NG', idType: 'NIN');
 $idStatus->lastKnownStatus;   // "online"
+
+// Sandbox only: fake the provider's state to test how your flow handles it.
+// One of online (the default), interruption, offline or no_data (a 400 error).
+$smile->services->idStatus(country: 'NG', idType: 'NIN', sandboxStatus: 'offline');
 ```
 
 ### Reset an ID number's rate limit

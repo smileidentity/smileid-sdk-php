@@ -19,7 +19,7 @@ use SmileIdentity\Helpers\UserDetails;
  * documents.verifyEnhanced → POST /v3/enhanced_document_verification
  * documents.verifyResidency → POST /v3/residency_document_verification
  *
- * All require the SmileID-Partner-ID header. The selfie and liveness images
+ * The selfie and liveness images
  * may be null: the spec makes them optional, and the API requires them unless
  * the job's token grants use_enrolled_image.
  *
