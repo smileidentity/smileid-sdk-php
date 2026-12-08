@@ -488,6 +488,150 @@ final class TokenLifecycleTest extends TestCase
         self::assertSame([], array_intersect($jobParts, ['use_enrolled_image', 'selfie_image', 'liveness_images']));
     }
 
+    private static function enroll(Client $client, ?bool $allowNewEnroll, ?string $userId): mixed
+    {
+        return $client->biometric->enroll(
+            selfieImage: "\xFF\xD8\xFF\xE0fake",
+            livenessImages: array_fill(0, 6, "\xFF\xD8\xFF\xE0fake"),
+            consent: self::consent(),
+            userDetails: self::userDetails(),
+            allowNewEnroll: $allowNewEnroll,
+            userId: $userId,
+        );
+    }
+
+    public function testAllowNewEnrollIsBoundToTheEnrollToken(): void
+    {
+        $mock = new MockClient([MockClient::tokenResponse(), MockClient::acceptedResponse()]);
+
+        self::enroll($mock->client, true, 'user-1');
+
+        self::assertSame(
+            ['user_id' => 'user-1', 'product' => 'smart_selfie_registration', 'allow_new_enroll' => 'true'],
+            $this->claims($mock->request(0)),
+        );
+        $jobParts = MultipartParser::parse($mock->request(1));
+        self::assertCount(0, MultipartParser::named($jobParts, 'allow_new_enroll'));
+        self::assertSame(['user-1'], array_column(MultipartParser::named($jobParts, 'user_id'), 'body'));
+        self::assertFalse($mock->request(1)->hasHeader('User-ID'));
+    }
+
+    public function testAllowNewEnrollFalseSendsNoGrant(): void
+    {
+        $mock = new MockClient([MockClient::tokenResponse(), MockClient::acceptedResponse()]);
+
+        self::enroll($mock->client, false, null);
+
+        self::assertSame(['product' => 'smart_selfie_registration'], $this->claims($mock->request(0)));
+        self::assertCount(0, MultipartParser::named(MultipartParser::parse($mock->request(1)), 'allow_new_enroll'));
+    }
+
+    public function testAllowNewEnrollIsBoundToTheCompareToken(): void
+    {
+        $mock = new MockClient([MockClient::tokenResponse(), MockClient::acceptedResponse()]);
+
+        $mock->client->biometric->compare(
+            selfieImage: "\xFF\xD8\xFF\xE0fake",
+            comparisonImage: "\xFF\xD8\xFF\xE0fake",
+            comparisonImageType: 'ID_PHOTO',
+            consent: self::consent(),
+            userDetails: self::userDetails(),
+            allowNewEnroll: true,
+            userId: 'user-1',
+        );
+
+        self::assertSame(
+            ['user_id' => 'user-1', 'product' => 'smart_selfie_compare', 'allow_new_enroll' => 'true'],
+            $this->claims($mock->request(0)),
+        );
+        self::assertCount(0, MultipartParser::named(MultipartParser::parse($mock->request(1)), 'allow_new_enroll'));
+    }
+
+    /**
+     * @return array<string, array{?string}>
+     */
+    public static function missingUserIds(): array
+    {
+        return ['null' => [null], 'empty' => [''], 'blank' => ['  ']];
+    }
+
+    #[DataProvider('missingUserIds')]
+    public function testAllowNewEnrollRequiresAUserBeforeAnyRequest(?string $userId): void
+    {
+        $mock = new MockClient([]);
+
+        foreach ([
+            fn () => self::enroll($mock->client, true, $userId),
+            fn () => $mock->client->biometric->compare(
+                selfieImage: 'x',
+                comparisonImage: 'y',
+                comparisonImageType: 'ID_PHOTO',
+                consent: self::consent(),
+                userDetails: self::userDetails(),
+                allowNewEnroll: true,
+                userId: $userId,
+            ),
+        ] as $call) {
+            try {
+                $call();
+                self::fail('Expected ValidationError');
+            } catch (ValidationError $e) {
+                self::assertStringContainsString('user_id is required when allow_new_enroll is true', $e->getMessage());
+            }
+        }
+
+        self::assertCount(0, $mock->history);
+    }
+
+    public function testTransportRefusesBothGrantsOnOneToken(): void
+    {
+        $history = [];
+        $stack = HandlerStack::create(new MockHandler([]));
+        $stack->push(Middleware::history($history));
+        $transport = new Transport(new Config('1234', 'test-api-key'), new GuzzleClient(['handler' => $stack]));
+        $request = new ApiRequest(
+            method: 'POST',
+            path: '/v3/registration',
+            authenticated: true,
+            idempotent: false,
+            userIdHeader: 'user-1',
+            product: 'smart_selfie_registration',
+        );
+
+        try {
+            $transport->withEnrolledImageGrant()->withAllowNewEnrollGrant()->send($request);
+            self::fail('Expected ValidationError');
+        } catch (ValidationError $e) {
+            self::assertStringContainsString('cannot both be true', $e->getMessage());
+        }
+
+        self::assertCount(0, $history);
+    }
+
+    public function testTransportRefusesAllowNewEnrollWithoutAUser(): void
+    {
+        $history = [];
+        $stack = HandlerStack::create(new MockHandler([]));
+        $stack->push(Middleware::history($history));
+        $transport = new Transport(new Config('1234', 'test-api-key'), new GuzzleClient(['handler' => $stack]));
+        $request = new ApiRequest(
+            method: 'POST',
+            path: '/v3/registration',
+            authenticated: true,
+            idempotent: false,
+            product: 'smart_selfie_registration',
+        );
+
+        try {
+            $transport->withAllowNewEnrollGrant()->send($request);
+            self::fail('Expected ValidationError');
+        } catch (ValidationError $e) {
+            self::assertStringContainsString('user_id is required when allow_new_enroll is true', $e->getMessage());
+        }
+
+        self::assertCount(0, $history);
+    }
+
     public function testGrantDoesNotReachLaterRequests(): void
     {
         $mock = new MockClient([
@@ -602,7 +746,8 @@ final class TokenLifecycleTest extends TestCase
 
         $jobParts = MultipartParser::parse($mock->request(1));
         self::assertSame('/v3/' . $product, $mock->request(1)->getUri()->getPath());
-        self::assertSame('user-1', $mock->request(1)->getHeaderLine('User-ID'));
+        self::assertFalse($mock->request(1)->hasHeader('User-ID'));
+        self::assertSame(['user-1'], array_column(MultipartParser::named($jobParts, 'user_id'), 'body'));
         self::assertCount(0, MultipartParser::named($jobParts, 'selfie_image'));
         self::assertCount(0, MultipartParser::named($jobParts, 'use_enrolled_image'));
         self::assertCount(7, MultipartParser::named($jobParts, 'liveness_images'));

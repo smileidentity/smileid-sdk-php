@@ -14,7 +14,7 @@ use SmileIdentity\Helpers\BinaryInput;
 use SmileIdentity\Helpers\Url;
 use SmileIdentity\Helpers\UserDetails;
 
-/** biometric_kyc.verify → POST /v3/biometric_kyc (requires SmileID-Partner-ID header). */
+/** biometric_kyc.verify → POST /v3/biometric_kyc (user_id goes in the body). */
 final class BiometricKycResource
 {
     public function __construct(
