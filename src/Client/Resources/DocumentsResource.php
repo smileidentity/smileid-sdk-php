@@ -167,6 +167,7 @@ final class DocumentsResource
             'document' => $document,
             'document_back' => $documentBack,
             'visa' => $visa,
+            'user_id_body' => $userId,
             'liveness_images' => $livenessImages,
             'user_details' => $userDetails,
             'consent' => $consent,

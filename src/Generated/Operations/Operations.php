@@ -369,7 +369,7 @@ final class Operations
      */
     public static function residencyDocumentVerification(Transport $transport, array $args, ?string $userIdHeader): array
     {
-        $parts = self::scalarParts($args, ['country', 'id_type', 'callback_url']);
+        $parts = self::scalarParts($args, ['country', 'id_type', 'callback_url', 'user_id']);
         $parts = array_merge($parts, self::binaryParts($args, ['selfie_image', 'document', 'document_back', 'visa']));
         $parts = array_merge($parts, self::livenessParts($args));
         $parts = array_merge($parts, self::jsonParts($args));
