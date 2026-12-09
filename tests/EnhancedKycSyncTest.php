@@ -115,6 +115,61 @@ final class EnhancedKycSyncTest extends TestCase
         self::assertNull($blank->responseTimestamp);
     }
 
+    public function testFromArrayParsesTheTypedResult(): void
+    {
+        $body = [
+            'status' => 'clear',
+            'message' => 'Verified',
+            'reason' => null,
+            'created_at' => '2026-03-10T12:00:00.000Z',
+            'completed_at' => '2026-03-10T12:00:04.000Z',
+            'product' => 'enhanced_kyc',
+            'partner_params' => ['k' => 'v'],
+            'id_fields' => [
+                'first_name' => 'John',
+                'last_name' => 'Doe',
+                'is_deceased' => false,
+                'phone_number_2' => '+2348000000000',
+                'marital_status' => null,
+                'address' => ['address_line_1' => '1 Main St', 'country' => 'NG', 'postal_code' => null],
+            ],
+            'user_provided_info' => ['given_names' => 'John', 'id_number' => '00000000000'],
+            'consent' => ['purpose' => 'kyc'],
+            'antifraud' => ['score' => 0.1],
+            'kyc_receipt' => 'https://example.com/r',
+        ];
+
+        $result = EnhancedKycResult::fromArray($body);
+
+        self::assertSame('2026-03-10T12:00:00.000Z', $result->createdAt);
+        self::assertSame('2026-03-10T12:00:04.000Z', $result->completedAt);
+        self::assertSame('enhanced_kyc', $result->product);
+        self::assertSame(['k' => 'v'], $result->partnerParams);
+        self::assertSame(['given_names' => 'John', 'id_number' => '00000000000'], $result->userProvidedInfo);
+        self::assertSame(['purpose' => 'kyc'], $result->consent);
+        self::assertSame(['score' => 0.1], $result->antifraud);
+        self::assertNotNull($result->idFields);
+        self::assertSame('John', $result->idFields->firstName);
+        self::assertSame('Doe', $result->idFields->lastName);
+        self::assertFalse($result->idFields->isDeceased);
+        self::assertSame('+2348000000000', $result->idFields->phoneNumber2);
+        self::assertNull($result->idFields->maritalStatus);
+        self::assertNotNull($result->idFields->address);
+        self::assertSame('1 Main St', $result->idFields->address->addressLine1);
+        self::assertSame('NG', $result->idFields->address->country);
+        self::assertNull($result->idFields->address->postalCode);
+
+        $noAddress = EnhancedKycResult::fromArray(['id_fields' => ['first_name' => 'A']]);
+        self::assertNotNull($noAddress->idFields);
+        self::assertNull($noAddress->idFields->address);
+
+        $nulls = EnhancedKycResult::fromArray(['id_fields' => null, 'antifraud' => null, 'partner_params' => null]);
+        self::assertNull($nulls->idFields);
+        self::assertNull($nulls->antifraud);
+        self::assertNull($nulls->partnerParams);
+        self::assertNull($nulls->createdAt);
+    }
+
     public function testVerifySyncParsesAnEmptyBody(): void
     {
         $mock = new MockClient([MockClient::tokenResponse(), new Response(200, [], '{}')]);

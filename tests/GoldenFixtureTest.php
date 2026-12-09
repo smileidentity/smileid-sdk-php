@@ -265,6 +265,27 @@ final class GoldenFixtureTest extends TestCase
         self::assertCount(6, MultipartParser::named($parts, 'liveness_images'));
     }
 
+    public function testResidencyDocumentVerificationSendsUserIdInTheBodyAndHeader(): void
+    {
+        $mock = new MockClient([MockClient::tokenResponse(), MockClient::acceptedResponse('accepted')]);
+
+        $mock->client->documents->verifyResidency(
+            selfieImage: self::FAKE_JPEG,
+            livenessImages: $this->livenessImages(6),
+            document: self::FAKE_JPEG,
+            visa: BinaryInput::fromString("\x89PNG\r\n\x1a\nfake-visa", 'visa.png'),
+            consent: $this->consent(),
+            country: 'ZA',
+            userDetails: $this->userDetails(),
+            userId: 'user_01h8x9y2z3a4b5c6d7e8f9g0h1',
+        );
+
+        $request = $mock->request(1);
+        self::assertSame('user_01h8x9y2z3a4b5c6d7e8f9g0h1', $request->getHeaderLine('User-ID'));
+        $parts = MultipartParser::parse($request);
+        self::assertSame('user_01h8x9y2z3a4b5c6d7e8f9g0h1', MultipartParser::named($parts, 'user_id')[0]['body']);
+    }
+
     /**
      * The spec makes selfie_image and liveness_images optional on all three
      * document endpoints (the API requires them unless the token grants
