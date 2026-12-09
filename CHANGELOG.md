@@ -7,8 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [13.5.0] - 2026-12-08
-
 ### Added
 
 - `EnhancedKycResult` (from `enhancedKyc->verifySync`) now types the rest of the
@@ -17,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `userProvidedInfo`, `consent` and `antifraud`.
 - `documents->verifyResidency` also sends `userId` as the optional `user_id`
   body field.
+
+## [13.5.0] - 2026-12-08
+
+### Added
+
 - `documents->verify`, `documents->verifyEnhanced` and
   `documents->verifyResidency` take `useEnrolledImage: true` with a `userId`
   to compare the document against the user's enrolled selfie. The grant is
