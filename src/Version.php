@@ -6,5 +6,5 @@ namespace SmileIdentity;
 
 final class Version
 {
-    public const VERSION = '13.5.0';
+    public const VERSION = '13.6.0';
 }
