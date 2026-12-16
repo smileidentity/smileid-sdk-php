@@ -26,6 +26,7 @@ use SmileIdentity\Helpers\Multipart;
  *     sandbox_result?: int|float|null, callback_url?: ?string,
  *     user_details: array<string, mixed>, consent: Consent,
  *     partner_params?: ?array<string, mixed>, metadata?: ?array<int, mixed>,
+ *     device_details?: ?array<int, array{name: string, value: string}>,
  *     selfie_image?: mixed, document?: mixed, document_back?: mixed,
  *     comparison_image?: mixed, liveness_images?: ?array<int, mixed>
  * }
@@ -127,6 +128,7 @@ final class Operations
      * @param array<string, mixed> $userDetails
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails
      *
      * @return array<string, mixed>
      */
@@ -142,6 +144,7 @@ final class Operations
         ?string $callbackUrl,
         ?array $partnerParams,
         ?array $metadata,
+        ?array $deviceDetails = null,
     ): array {
         $parts = self::optionalScalarParts([
             'country' => $country,
@@ -156,6 +159,7 @@ final class Operations
             'consent' => $consent,
             'partner_params' => $partnerParams,
             'metadata' => $metadata,
+            'device_details' => $deviceDetails,
         ]));
 
         return $transport->send(new ApiRequest(
@@ -176,6 +180,7 @@ final class Operations
      * @param array<string, mixed> $userDetails
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails
      *
      * @return array<string, mixed>
      */
@@ -193,6 +198,7 @@ final class Operations
         ?string $callbackUrl,
         ?array $partnerParams,
         ?array $metadata,
+        ?array $deviceDetails = null,
     ): array {
         $parts = self::optionalScalarParts([
             'address' => $address,
@@ -209,6 +215,7 @@ final class Operations
             'consent' => $consent,
             'partner_params' => $partnerParams,
             'metadata' => $metadata,
+            'device_details' => $deviceDetails,
         ]));
 
         return $transport->send(new ApiRequest(
@@ -654,6 +661,7 @@ final class Operations
      * @param array<string, mixed> $userDetails
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails
      *
      * @return array<string, mixed>
      */
@@ -673,6 +681,7 @@ final class Operations
         ?array $partnerParams,
         ?array $metadata,
         ?string $idempotencyKey,
+        ?array $deviceDetails = null,
     ): array {
         return $transport->send(self::oneTimeAmlRequest(
             $sync,
@@ -689,6 +698,7 @@ final class Operations
             $partnerParams,
             $metadata,
             $idempotencyKey,
+            $deviceDetails,
         ));
     }
 
@@ -701,6 +711,7 @@ final class Operations
      * @param array<string, mixed> $userDetails
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails
      *
      * @return array{0: array<string, mixed>, 1: array<string, string>}
      */
@@ -719,6 +730,7 @@ final class Operations
         ?array $partnerParams,
         ?array $metadata,
         ?string $idempotencyKey,
+        ?array $deviceDetails = null,
     ): array {
         return $transport->sendWithHeaders(self::oneTimeAmlRequest(
             true,
@@ -735,6 +747,7 @@ final class Operations
             $partnerParams,
             $metadata,
             $idempotencyKey,
+            $deviceDetails,
         ));
     }
 
@@ -744,6 +757,7 @@ final class Operations
      * @param array<string, mixed> $userDetails
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails
      */
     private static function oneTimeAmlRequest(
         bool $sync,
@@ -760,6 +774,7 @@ final class Operations
         ?array $partnerParams,
         ?array $metadata,
         ?string $idempotencyKey,
+        ?array $deviceDetails = null,
     ): ApiRequest {
         $parts = self::amlParts(
             $countries,
@@ -774,6 +789,7 @@ final class Operations
             $callbackUrl,
             $partnerParams,
             $metadata,
+            $deviceDetails,
         );
 
         return new ApiRequest(
@@ -794,6 +810,7 @@ final class Operations
      * @param array<string, mixed> $userDetails
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails
      *
      * @return array<string, mixed>
      */
@@ -811,6 +828,7 @@ final class Operations
         ?string $callbackUrl,
         ?array $partnerParams,
         ?array $metadata,
+        ?array $deviceDetails = null,
     ): array {
         $parts = self::amlParts(
             $countries,
@@ -825,6 +843,7 @@ final class Operations
             $callbackUrl,
             $partnerParams,
             $metadata,
+            $deviceDetails,
         );
 
         return $transport->send(new ApiRequest(
@@ -876,6 +895,7 @@ final class Operations
      * @param array<string, mixed> $userDetails
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails
      *
      * @return list<array<string, mixed>>
      */
@@ -892,6 +912,7 @@ final class Operations
         ?string $callbackUrl,
         ?array $partnerParams,
         ?array $metadata,
+        ?array $deviceDetails = null,
     ): array {
         $parts = [Multipart::json('countries', $countries)];
         $scalars = [
@@ -916,6 +937,7 @@ final class Operations
             'consent' => $consent,
             'partner_params' => $partnerParams,
             'metadata' => $metadata,
+            'device_details' => $deviceDetails,
         ]));
     }
 
@@ -1015,7 +1037,7 @@ final class Operations
     }
 
     /**
-     * JSON object/array parts: user_details, consent, partner_params, metadata.
+     * JSON object/array parts: user_details, consent, partner_params, metadata, device_details.
      *
      * @param EntryArgs $args
      *
@@ -1033,6 +1055,9 @@ final class Operations
         }
         if (isset($args['metadata'])) {
             $parts[] = Multipart::json('metadata', $args['metadata']);
+        }
+        if (isset($args['device_details'])) {
+            $parts[] = Multipart::json('device_details', $args['device_details']);
         }
 
         return $parts;

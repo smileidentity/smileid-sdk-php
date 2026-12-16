@@ -30,6 +30,7 @@ final class BasicKycResource
      * @param array<string, mixed> $userDetails
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      */
     public function verify(
         string $country,
@@ -42,6 +43,7 @@ final class BasicKycResource
         ?string $operator = null,
         ?array $partnerParams = null,
         ?array $metadata = null,
+        ?array $deviceDetails = null,
     ): AcceptedResponse {
         return AcceptedResponse::fromArray($this->submit(
             false,
@@ -55,6 +57,7 @@ final class BasicKycResource
             $operator,
             $partnerParams,
             $metadata,
+            $deviceDetails,
         )[0]);
     }
 
@@ -71,6 +74,7 @@ final class BasicKycResource
      * @param array<string, mixed> $userDetails
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      */
     public function verifySync(
         string $country,
@@ -83,6 +87,7 @@ final class BasicKycResource
         ?string $operator = null,
         ?array $partnerParams = null,
         ?array $metadata = null,
+        ?array $deviceDetails = null,
     ): BasicKycResult {
         [$data, $headers] = $this->submit(
             true,
@@ -96,6 +101,7 @@ final class BasicKycResource
             $operator,
             $partnerParams,
             $metadata,
+            $deviceDetails,
         );
 
         return BasicKycResult::fromArray($data, JobId::fromHeaders($headers), $headers);
@@ -105,6 +111,7 @@ final class BasicKycResource
      * @param array<string, mixed> $userDetails
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      *
      * @return array{0: array<string, mixed>, 1: array<string, string>} the
      *     decoded body and the response headers
@@ -121,6 +128,7 @@ final class BasicKycResource
         ?string $operator,
         ?array $partnerParams,
         ?array $metadata,
+        ?array $deviceDetails,
     ): array {
         UserDetails::validate($userDetails);
         Url::requireHttpsCallback($callbackUrl);
@@ -136,6 +144,7 @@ final class BasicKycResource
             'consent' => $consent,
             'partner_params' => $partnerParams,
             'metadata' => $metadata,
+            'device_details' => $deviceDetails,
         ];
 
         return $sync

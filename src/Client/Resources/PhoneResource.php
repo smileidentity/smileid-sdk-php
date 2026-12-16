@@ -33,6 +33,7 @@ final class PhoneResource
      * @param array<string, mixed> $userDetails
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      */
     public function verify(
         string $country,
@@ -45,6 +46,7 @@ final class PhoneResource
         ?string $userId = null,
         ?array $partnerParams = null,
         ?array $metadata = null,
+        ?array $deviceDetails = null,
     ): AcceptedResponse {
         if (preg_match('/^\+[1-9]\d{6,14}$/', $phoneNumber) !== 1) {
             throw new ValidationError('phoneNumber must be in E.164 format, such as +2348012345678.');
@@ -70,6 +72,7 @@ final class PhoneResource
             $callbackUrl ?? $this->config->defaultCallbackUrl,
             $partnerParams,
             $metadata,
+            $deviceDetails,
         ));
     }
 }
