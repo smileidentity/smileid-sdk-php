@@ -9,11 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `documents->verify`, `documents->verifyEnhanced` and
-  `documents->verifyResidency` take `useEnrolledImage: true` with a `userId`
-  to compare the document against the user's enrolled selfie. The grant is
-  bound into the job's token, the selfie image is not sent, and liveness images
-  are optional.
 - `JobStatus::$createdAt`, from the `created_at` field that
   `GET /v3/status/{job_id}` always returns: when the API generated the status
   response.
@@ -27,8 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `userId` is sent in the request body instead of the legacy `User-ID` header
   on `enhancedKyc->verify`, `enhancedKyc->verifySync`, `documents->verify`,
   `documents->verifyEnhanced`, `documents->verifyResidency`,
-  `biometricKyc->verify` and `biometric->enroll`. The token still carries the
-  same `user_id`. Method signatures are unchanged.
+  `biometricKyc->verify` and `biometric->enroll`. `documents->verifyResidency`
+  already sent the body field and now stops sending the header. The token still
+  carries the same `user_id`. Method signatures are unchanged.
 - `documents->verify`, `documents->verifyEnhanced`,
   `documents->verifyResidency` and `biometricKyc->verify` no longer send the
   `SmileID-Partner-ID` header. The API ignored it there, because the token
@@ -39,8 +35,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that passes it before you upgrade. It is a token grant, so the SDK now sends
   it on the `POST /v3/token` request, as it does `useEnrolledImage`. It needs
   `userId`, which the SDK binds into the same token, and throws a
-  `ValidationError` before any request without one. A token request with both
+  `ValidationError` before any request without one or for a value other than
+  `true`, `false` or `null`. Its parameter type is widened from `?bool` to
+  `mixed` so that a caller without `strict_types` cannot have a value such as
+  `'false'` coerced to `true`. A token request with both
   `allowNewEnroll` and `useEnrolledImage` throws a `ValidationError` too.
+
+## [13.6.0] - 2026-12-09
+
+### Added
+
+- `EnhancedKycResult` (from `enhancedKyc->verifySync`) now types the rest of the
+  result: `createdAt`, `completedAt`, `product`, `partnerParams`, `idFields`
+  (new `EnhancedKycIdFields` and `EnhancedKycAddress` models),
+  `userProvidedInfo`, `consent` and `antifraud`.
+- `documents->verifyResidency` also sends `userId` as the optional `user_id`
+  body field.
+
+## [13.5.0] - 2026-12-08
+
+### Added
+
+- `documents->verify`, `documents->verifyEnhanced` and
+  `documents->verifyResidency` take `useEnrolledImage: true` with a `userId`
+  to compare the document against the user's enrolled selfie. The grant is
+  bound into the job's token, the selfie image is not sent, and liveness images
+  are optional.
+
+### Changed
+
 - `documents->verify`, `documents->verifyEnhanced` and
   `documents->verifyResidency` accept `null` for `selfieImage` and
   `livenessImages` and leave them out of the request, as the spec allows. The
@@ -190,7 +213,9 @@ First public release of the Smile ID PHP SDK.
   other host.
 - A typed error hierarchy, all extending `SmileIdentity\Errors\SmileIDError`.
 
-[Unreleased]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.4.0...HEAD
+[Unreleased]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.6.0...HEAD
+[13.6.0]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.5.0...v13.6.0
+[13.5.0]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.4.0...v13.5.0
 [13.4.0]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.3.0...v13.4.0
 [13.3.0]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.2.0...v13.3.0
 [13.2.0]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.1.0...v13.2.0

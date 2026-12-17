@@ -35,6 +35,7 @@ final class BiometricResource
      * @param BinaryInput|string|resource $selfieImage
      * @param array<int, BinaryInput|string|resource> $livenessImages 6–8 images
      * @param array<string, mixed> $userDetails
+     * @param bool|null $allowNewEnroll only a literal true grants; requires userId
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
      */
@@ -43,7 +44,7 @@ final class BiometricResource
         array $livenessImages,
         Consent $consent,
         array $userDetails,
-        ?bool $allowNewEnroll = null,
+        mixed $allowNewEnroll = null,
         ?string $callbackUrl = null,
         int|float|null $sandboxResult = null,
         ?array $partnerParams = null,
@@ -114,6 +115,7 @@ final class BiometricResource
      * @param BinaryInput|string|resource $comparisonImage
      * @param array<string, mixed> $userDetails
      * @param array<int, BinaryInput|string|resource>|null $livenessImages 6–8 images
+     * @param bool|null $allowNewEnroll only a literal true grants; requires userId
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
      */
@@ -124,7 +126,7 @@ final class BiometricResource
         Consent $consent,
         array $userDetails,
         ?array $livenessImages = null,
-        ?bool $allowNewEnroll = null,
+        mixed $allowNewEnroll = null,
         ?string $userId = null,
         ?string $callbackUrl = null,
         int|float|null $sandboxResult = null,
@@ -157,10 +159,17 @@ final class BiometricResource
 
     /**
      * allow_new_enroll is a token grant bound to one user, so it needs user_id.
-     * Checked before the images are read into the request body.
+     * Checked before the images are read into the request body. The parameter
+     * is `mixed`, not `?bool`, because a caller without strict_types would have
+     * a value such as `'false'` coerced to true, granting the replacement.
+     *
+     * @phpstan-assert bool|null $allowNewEnroll
      */
-    private static function requireUserIdForAllowNewEnroll(?bool $allowNewEnroll, ?string $userId): void
+    private static function requireUserIdForAllowNewEnroll(mixed $allowNewEnroll, ?string $userId): void
     {
+        if ($allowNewEnroll !== null && !is_bool($allowNewEnroll)) {
+            throw new ValidationError('allow_new_enroll must be true or false.');
+        }
         if ($allowNewEnroll === true && ($userId === null || trim($userId) === '')) {
             throw new ValidationError('user_id is required when allow_new_enroll is true.');
         }

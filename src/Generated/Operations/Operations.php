@@ -22,7 +22,7 @@ use SmileIdentity\Helpers\Multipart;
  * @phpstan-type EntryArgs array{
  *     country?: ?string, id_type?: ?string, id_number?: ?string,
  *     bank_code?: ?string, operator?: ?string, comparison_image_type?: ?string,
- *     allow_new_enroll?: ?bool, user_id_body?: ?string,
+ *     user_id_body?: ?string,
  *     sandbox_result?: int|float|null, callback_url?: ?string,
  *     user_details: array<string, mixed>, consent: Consent,
  *     partner_params?: ?array<string, mixed>, metadata?: ?array<int, mixed>,

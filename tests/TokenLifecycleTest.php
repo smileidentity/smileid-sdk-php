@@ -583,6 +583,53 @@ final class TokenLifecycleTest extends TestCase
         self::assertCount(0, $mock->history);
     }
 
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function nonBooleanAllowNewEnrolls(): array
+    {
+        return ['string false' => ['false'], 'string true' => ['true'], 'one' => [1], 'zero' => [0]];
+    }
+
+    /**
+     * A caller without strict_types would have these coerced by a `?bool`
+     * parameter ('false' to true), so the SDK rejects them itself.
+     */
+    #[DataProvider('nonBooleanAllowNewEnrolls')]
+    public function testAllowNewEnrollRejectsNonBooleansBeforeAnyRequest(mixed $allowNewEnroll): void
+    {
+        $mock = new MockClient([]);
+
+        foreach ([
+            fn () => $mock->client->biometric->enroll(
+                selfieImage: 'x',
+                livenessImages: array_fill(0, 6, 'x'),
+                consent: self::consent(),
+                userDetails: self::userDetails(),
+                allowNewEnroll: $allowNewEnroll,
+                userId: 'user-1',
+            ),
+            fn () => $mock->client->biometric->compare(
+                selfieImage: 'x',
+                comparisonImage: 'y',
+                comparisonImageType: 'ID_PHOTO',
+                consent: self::consent(),
+                userDetails: self::userDetails(),
+                allowNewEnroll: $allowNewEnroll,
+                userId: 'user-1',
+            ),
+        ] as $call) {
+            try {
+                $call();
+                self::fail('Expected ValidationError');
+            } catch (ValidationError $e) {
+                self::assertStringContainsString('allow_new_enroll must be true or false', $e->getMessage());
+            }
+        }
+
+        self::assertCount(0, $mock->history);
+    }
+
     public function testTransportRefusesBothGrantsOnOneToken(): void
     {
         $history = [];

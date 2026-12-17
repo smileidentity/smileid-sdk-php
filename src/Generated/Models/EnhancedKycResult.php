@@ -8,10 +8,8 @@ use SmileIdentity\Helpers\ResponseHeader;
 
 /**
  * HTTP 200 response from POST /v3/enhanced_kyc/sync: the verification result,
- * identical to the payload the async Enhanced KYC callback delivers. The spec
- * documents its fields with that callback rather than here, so the fields
- * common to every verification result are typed and the whole body is kept
- * in $data.
+ * identical to the payload the async Enhanced KYC callback delivers. The
+ * documented fields are typed; the whole body is also kept in $data.
  */
 final class EnhancedKycResult
 {
@@ -26,6 +24,18 @@ final class EnhancedKycResult
      *     your own webhook signature check
      * @param string|null $responseTimestamp the Response-Timestamp header the
      *     signature was computed against
+     * @param string|null $createdAt when the verification started
+     * @param string|null $completedAt when it reached its outcome
+     * @param string|null $product always enhanced_kyc
+     * @param array<string, mixed>|null $partnerParams the request's
+     *     partner_params, echoed back
+     * @param EnhancedKycIdFields|null $idFields what the ID authority
+     *     returned; null on block and error outcomes
+     * @param array<string, mixed>|null $userProvidedInfo the identity details
+     *     submitted with the request, echoed back
+     * @param array<string, mixed>|null $consent the ISO 27560 consent record
+     * @param array<string, mixed>|null $antifraud fraud risk score and
+     *     triggered indicator groups; null when none was scored
      */
     public function __construct(
         public readonly string $status,
@@ -37,6 +47,14 @@ final class EnhancedKycResult
         public readonly array $data,
         public readonly ?string $responseSignature = null,
         public readonly ?string $responseTimestamp = null,
+        public readonly ?string $createdAt = null,
+        public readonly ?string $completedAt = null,
+        public readonly ?string $product = null,
+        public readonly ?array $partnerParams = null,
+        public readonly ?EnhancedKycIdFields $idFields = null,
+        public readonly ?array $userProvidedInfo = null,
+        public readonly ?array $consent = null,
+        public readonly ?array $antifraud = null,
     ) {
     }
 
@@ -59,6 +77,25 @@ final class EnhancedKycResult
             data: $data,
             responseSignature: ResponseHeader::get($headers, 'Response-Signature'),
             responseTimestamp: ResponseHeader::get($headers, 'Response-Timestamp'),
+            createdAt: isset($data['created_at']) ? (string) $data['created_at'] : null,
+            completedAt: isset($data['completed_at']) ? (string) $data['completed_at'] : null,
+            product: isset($data['product']) ? (string) $data['product'] : null,
+            partnerParams: self::object($data['partner_params'] ?? null),
+            idFields: isset($data['id_fields']) && is_array($data['id_fields'])
+                ? EnhancedKycIdFields::fromArray($data['id_fields'])
+                : null,
+            userProvidedInfo: self::object($data['user_provided_info'] ?? null),
+            consent: self::object($data['consent'] ?? null),
+            antifraud: self::object($data['antifraud'] ?? null),
         );
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function object(mixed $value): ?array
+    {
+        /** @var array<string, mixed>|null */
+        return is_array($value) ? $value : null;
     }
 }
