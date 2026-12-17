@@ -22,7 +22,7 @@ use SmileIdentity\Helpers\Multipart;
  * @phpstan-type EntryArgs array{
  *     country?: ?string, id_type?: ?string, id_number?: ?string,
  *     bank_code?: ?string, operator?: ?string, comparison_image_type?: ?string,
- *     allow_new_enroll?: ?bool, user_id_body?: ?string,
+ *     user_id_body?: ?string,
  *     sandbox_result?: int|float|null, callback_url?: ?string,
  *     user_details: array<string, mixed>, consent: Consent,
  *     partner_params?: ?array<string, mixed>, metadata?: ?array<int, mixed>,
@@ -62,6 +62,7 @@ final class Operations
     private static function enhancedKycRequest(array $args, ?string $userIdHeader, bool $sync): ApiRequest
     {
         $parts = self::scalarParts($args, ['country', 'id_type', 'id_number', 'bank_code', 'operator', 'callback_url']);
+        $parts = array_merge($parts, self::optionalScalarParts(['user_id' => $userIdHeader]));
         $parts = array_merge($parts, self::jsonParts($args));
 
         return new ApiRequest(
@@ -70,7 +71,6 @@ final class Operations
             product: 'enhanced_kyc',
             authenticated: true,
             idempotent: false,
-            userIdHeader: $userIdHeader,
             multipart: $parts,
             bodyKind: ApiRequest::BODY_MULTIPART,
         );
@@ -352,6 +352,7 @@ final class Operations
     public static function documentVerification(Transport $transport, array $args, ?string $userIdHeader, bool $enhanced): array
     {
         $parts = self::scalarParts($args, ['country', 'id_type', 'callback_url']);
+        $parts = array_merge($parts, self::optionalScalarParts(['user_id' => $userIdHeader]));
         $parts = array_merge($parts, self::binaryParts($args, ['selfie_image', 'document', 'document_back']));
         $parts = array_merge($parts, self::livenessParts($args));
         $parts = array_merge($parts, self::jsonParts($args));
@@ -362,8 +363,6 @@ final class Operations
             product: $enhanced ? 'enhanced_document_verification' : 'document_verification',
             authenticated: true,
             idempotent: false,
-            needsPartnerIdHeader: true,
-            userIdHeader: $userIdHeader,
             multipart: $parts,
             bodyKind: ApiRequest::BODY_MULTIPART,
         ));
@@ -376,7 +375,8 @@ final class Operations
      */
     public static function residencyDocumentVerification(Transport $transport, array $args, ?string $userIdHeader): array
     {
-        $parts = self::scalarParts($args, ['country', 'id_type', 'callback_url', 'user_id']);
+        $parts = self::scalarParts($args, ['country', 'id_type', 'callback_url']);
+        $parts = array_merge($parts, self::optionalScalarParts(['user_id' => $userIdHeader]));
         $parts = array_merge($parts, self::binaryParts($args, ['selfie_image', 'document', 'document_back', 'visa']));
         $parts = array_merge($parts, self::livenessParts($args));
         $parts = array_merge($parts, self::jsonParts($args));
@@ -387,8 +387,6 @@ final class Operations
             product: 'residency_document_verification',
             authenticated: true,
             idempotent: false,
-            needsPartnerIdHeader: true,
-            userIdHeader: $userIdHeader,
             multipart: $parts,
             bodyKind: ApiRequest::BODY_MULTIPART,
         ));
@@ -402,6 +400,7 @@ final class Operations
     public static function biometricKyc(Transport $transport, array $args, ?string $userIdHeader): array
     {
         $parts = self::scalarParts($args, ['country', 'id_type', 'id_number', 'sandbox_result', 'callback_url']);
+        $parts = array_merge($parts, self::optionalScalarParts(['user_id' => $userIdHeader]));
         $parts = array_merge($parts, self::binaryParts($args, ['selfie_image']));
         $parts = array_merge($parts, self::livenessParts($args));
         $parts = array_merge($parts, self::jsonParts($args));
@@ -412,8 +411,6 @@ final class Operations
             product: 'biometric_kyc',
             authenticated: true,
             idempotent: false,
-            needsPartnerIdHeader: true,
-            userIdHeader: $userIdHeader,
             multipart: $parts,
             bodyKind: ApiRequest::BODY_MULTIPART,
         ));
@@ -426,7 +423,8 @@ final class Operations
      */
     public static function registration(Transport $transport, array $args, ?string $userIdHeader): array
     {
-        $parts = self::scalarParts($args, ['allow_new_enroll', 'sandbox_result', 'callback_url']);
+        $parts = self::scalarParts($args, ['sandbox_result', 'callback_url']);
+        $parts = array_merge($parts, self::optionalScalarParts(['user_id' => $userIdHeader]));
         $parts = array_merge($parts, self::binaryParts($args, ['selfie_image']));
         $parts = array_merge($parts, self::livenessParts($args));
         $parts = array_merge($parts, self::jsonParts($args));
@@ -437,7 +435,6 @@ final class Operations
             product: 'smart_selfie_registration',
             authenticated: true,
             idempotent: false,
-            userIdHeader: $userIdHeader,
             multipart: $parts,
             bodyKind: ApiRequest::BODY_MULTIPART,
         ));
@@ -475,7 +472,7 @@ final class Operations
     public static function compare(Transport $transport, array $args): array
     {
         // user_id is an optional BODY field here.
-        $parts = self::scalarParts($args, ['comparison_image_type', 'allow_new_enroll', 'user_id_body', 'sandbox_result', 'callback_url']);
+        $parts = self::scalarParts($args, ['comparison_image_type', 'user_id_body', 'sandbox_result', 'callback_url']);
         $parts = array_merge($parts, self::binaryParts($args, ['selfie_image', 'comparison_image']));
         $parts = array_merge($parts, self::livenessParts($args));
         $parts = array_merge($parts, self::jsonParts($args));
@@ -615,14 +612,19 @@ final class Operations
     /**
      * @return array<string, mixed>
      */
-    public static function idStatus(Transport $transport, string $country, string $idType): array
+    public static function idStatus(Transport $transport, string $country, string $idType, ?string $sandboxStatus = null): array
     {
+        $query = ['country' => $country, 'id_type' => $idType];
+        if ($sandboxStatus !== null) {
+            $query['sandbox_status'] = $sandboxStatus;
+        }
+
         return $transport->send(new ApiRequest(
             method: 'GET',
             path: '/v3/services/id_status',
             authenticated: true,
             idempotent: true,
-            query: ['country' => $country, 'id_type' => $idType],
+            query: $query,
         ));
     }
 
