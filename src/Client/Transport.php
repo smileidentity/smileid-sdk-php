@@ -31,6 +31,8 @@ final class Transport
 
     private bool $useEnrolledImage = false;
 
+    private bool $allowNewEnroll = false;
+
     public function __construct(
         private readonly Config $config,
         private readonly ClientInterface $httpClient,
@@ -52,6 +54,20 @@ final class Transport
     {
         $granted = clone $this;
         $granted->useEnrolledImage = true;
+
+        return $granted;
+    }
+
+    /**
+     * A transport whose tokens carry the allow_new_enroll grant, letting a
+     * passing job replace the enrolled user's selfie. The API reads it only
+     * from the token request and discards it on the job itself. It needs the
+     * job's user_id and cannot be combined with use_enrolled_image.
+     */
+    public function withAllowNewEnrollGrant(): self
+    {
+        $granted = clone $this;
+        $granted->allowNewEnroll = true;
 
         return $granted;
     }
@@ -179,16 +195,24 @@ final class Transport
 
     /**
      * Mint a JWT from POST /v3/token bound to this one request's user, product
-     * and grant (idempotent, retryable, no token). Tokens are never shared
-     * between requests: a use_enrolled_image grant authorises a captureless job
-     * for one user and must not reach any other call.
+     * and grants (idempotent, retryable, no token). Tokens are never shared
+     * between requests: a grant (use_enrolled_image: a captureless job;
+     * allow_new_enroll: replacing an enrolled selfie) authorises something for
+     * one user and must not reach any other call.
      */
     private function mintToken(ApiRequest $request): string
     {
         $product = $request->product;
-        $userId = $product !== null ? self::jobUserId($request) : null;
-        if ($this->useEnrolledImage && $userId === null) {
-            throw new ValidationError('user_id is required when use_enrolled_image is true.');
+        $granted = array_keys(array_filter([
+            'use_enrolled_image' => $this->useEnrolledImage,
+            'allow_new_enroll' => $this->allowNewEnroll,
+        ]));
+        if (count($granted) > 1) {
+            throw new ValidationError('use_enrolled_image and allow_new_enroll cannot both be true.');
+        }
+        $userId = $product !== null || $granted !== [] ? self::jobUserId($request) : null;
+        if ($granted !== [] && $userId === null) {
+            throw new ValidationError('user_id is required when ' . $granted[0] . ' is true.');
         }
 
         $parts = [];
@@ -200,6 +224,9 @@ final class Transport
         }
         if ($this->useEnrolledImage) {
             $parts[] = Multipart::scalar('use_enrolled_image', true);
+        }
+        if ($this->allowNewEnroll) {
+            $parts[] = Multipart::scalar('allow_new_enroll', true);
         }
 
         // The token endpoint documents lowercase header names; send verbatim.

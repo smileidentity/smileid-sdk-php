@@ -61,12 +61,12 @@ final class GoldenFixtureTest extends TestCase
         self::assertSame('POST', $request->getMethod());
         self::assertSame('https://testapi.smileidentity.com/v3/enhanced_kyc', (string) $request->getUri());
 
-        // Header routing: token + telemetry + User-ID; NO Partner-ID header.
+        // Header routing: token + telemetry; NO User-ID or Partner-ID header.
         self::assertNotSame('', $request->getHeaderLine('SmileID-Token'));
         self::assertSame('php', $request->getHeaderLine('SmileID-Source-SDK'));
         self::assertSame(Version::VERSION, $request->getHeaderLine('SmileID-Source-SDK-Version'));
         self::assertStringStartsWith('smileid-sdk-php/' . Version::VERSION . ' (php/', $request->getHeaderLine('User-Agent'));
-        self::assertSame('user_01h8x9y2z3a4b5c6d7e8f9g0h1', $request->getHeaderLine('User-ID'));
+        self::assertFalse($request->hasHeader('User-ID'));
         self::assertFalse($request->hasHeader('SmileID-Partner-ID'));
 
         $parts = MultipartParser::parse($request);
@@ -94,8 +94,8 @@ final class GoldenFixtureTest extends TestCase
             $consent['body'],
         );
 
-        // No user_id body part on this op (it rides the User-ID header).
-        self::assertCount(0, MultipartParser::named($parts, 'user_id'));
+        // user_id rides the body, not the legacy User-ID header.
+        self::assertSame(['user_01h8x9y2z3a4b5c6d7e8f9g0h1'], array_column(MultipartParser::named($parts, 'user_id'), 'body'));
 
         self::assertSame('job_01h8x9y2z3a4b5c6d7e8f9g0h1', $accepted->jobId);
         self::assertTrue($accepted->isAccepted);
@@ -133,14 +133,15 @@ final class GoldenFixtureTest extends TestCase
         self::assertSame('php', $request->getHeaderLine('SmileID-Source-SDK'));
         self::assertSame(Version::VERSION, $request->getHeaderLine('SmileID-Source-SDK-Version'));
         self::assertStringStartsWith('smileid-sdk-php/' . Version::VERSION . ' (php/', $request->getHeaderLine('User-Agent'));
-        self::assertSame('user_01h8x9y2z3a4b5c6d7e8f9g0h1', $request->getHeaderLine('User-ID'));
+        self::assertFalse($request->hasHeader('User-ID'));
         self::assertFalse($request->hasHeader('SmileID-Partner-ID'));
+        self::assertSame(['user_01h8x9y2z3a4b5c6d7e8f9g0h1'], array_column(MultipartParser::named(MultipartParser::parse($request), 'user_id'), 'body'));
         self::assertFalse($request->hasHeader('SmileID-Idempotency-Key'));
         self::assertStringStartsWith('multipart/form-data; boundary=', $request->getHeaderLine('Content-Type'));
 
         $parts = MultipartParser::parse($request);
         self::assertSame(
-            ['country', 'id_type', 'id_number', 'bank_code', 'operator', 'user_details', 'consent', 'partner_params', 'metadata'],
+            ['country', 'id_type', 'id_number', 'bank_code', 'operator', 'user_id', 'user_details', 'consent', 'partner_params', 'metadata'],
             array_column($parts, 'name'),
         );
         foreach (['country' => 'NG', 'id_type' => 'NIN', 'id_number' => '12345678901', 'bank_code' => '044', 'operator' => 'mtn'] as $name => $value) {
@@ -184,11 +185,12 @@ final class GoldenFixtureTest extends TestCase
         $request = $mock->request(1);
         self::assertSame('https://testapi.smileidentity.com/v3/document_verification', (string) $request->getUri());
 
-        // Partner-ID header IS required on docv.
-        self::assertSame('1234', $request->getHeaderLine('SmileID-Partner-ID'));
-        self::assertSame('user_01h8x9y2z3a4b5c6d7e8f9g0h1', $request->getHeaderLine('User-ID'));
+        // The token names the partner and the user, so neither header is sent.
+        self::assertFalse($request->hasHeader('SmileID-Partner-ID'));
+        self::assertFalse($request->hasHeader('User-ID'));
 
         $parts = MultipartParser::parse($request);
+        self::assertSame(['user_01h8x9y2z3a4b5c6d7e8f9g0h1'], array_column(MultipartParser::named($parts, 'user_id'), 'body'));
 
         // Repeated liveness_images parts — one per image, all the same name, never CSV or indexed.
         $liveness = MultipartParser::named($parts, 'liveness_images');
@@ -233,7 +235,7 @@ final class GoldenFixtureTest extends TestCase
 
         $request = $mock->request(1);
         self::assertSame('https://testapi.smileidentity.com/v3/enhanced_document_verification', (string) $request->getUri());
-        self::assertSame('1234', $request->getHeaderLine('SmileID-Partner-ID'));
+        self::assertFalse($request->hasHeader('SmileID-Partner-ID'));
 
         $parts = MultipartParser::parse($request);
         self::assertSame('PASSPORT', MultipartParser::named($parts, 'id_type')[0]['body']);
@@ -256,7 +258,7 @@ final class GoldenFixtureTest extends TestCase
 
         $request = $mock->request(1);
         self::assertSame('https://testapi.smileidentity.com/v3/residency_document_verification', (string) $request->getUri());
-        self::assertSame('1234', $request->getHeaderLine('SmileID-Partner-ID'));
+        self::assertFalse($request->hasHeader('SmileID-Partner-ID'));
 
         $parts = MultipartParser::parse($request);
         self::assertSame('PASSPORT', MultipartParser::named($parts, 'id_type')[0]['body']);
@@ -265,7 +267,7 @@ final class GoldenFixtureTest extends TestCase
         self::assertCount(6, MultipartParser::named($parts, 'liveness_images'));
     }
 
-    public function testResidencyDocumentVerificationSendsUserIdInTheBodyAndHeader(): void
+    public function testResidencyDocumentVerificationSendsUserIdInTheBodyNotTheHeader(): void
     {
         $mock = new MockClient([MockClient::tokenResponse(), MockClient::acceptedResponse('accepted')]);
 
@@ -281,8 +283,10 @@ final class GoldenFixtureTest extends TestCase
         );
 
         $request = $mock->request(1);
-        self::assertSame('user_01h8x9y2z3a4b5c6d7e8f9g0h1', $request->getHeaderLine('User-ID'));
+        self::assertFalse($request->hasHeader('User-ID'));
+        self::assertFalse($request->hasHeader('SmileID-Partner-ID'));
         $parts = MultipartParser::parse($request);
+        self::assertCount(1, MultipartParser::named($parts, 'user_id'));
         self::assertSame('user_01h8x9y2z3a4b5c6d7e8f9g0h1', MultipartParser::named($parts, 'user_id')[0]['body']);
     }
 
@@ -368,7 +372,7 @@ final class GoldenFixtureTest extends TestCase
 
         $request = $mock->request(1);
         self::assertSame('https://testapi.smileidentity.com/v3/biometric_kyc', (string) $request->getUri());
-        self::assertSame('1234', $request->getHeaderLine('SmileID-Partner-ID'));
+        self::assertFalse($request->hasHeader('SmileID-Partner-ID'));
 
         $parts = MultipartParser::parse($request);
         self::assertCount(8, MultipartParser::named($parts, 'liveness_images'));
@@ -392,11 +396,13 @@ final class GoldenFixtureTest extends TestCase
         $request = $mock->request(1);
         self::assertSame('https://testapi.smileidentity.com/v3/registration', (string) $request->getUri());
         self::assertFalse($request->hasHeader('SmileID-Partner-ID'));
-        self::assertSame('user_01h8x9y2z3a4b5c6d7e8f9g0h1', $request->getHeaderLine('User-ID'));
+        self::assertFalse($request->hasHeader('User-ID'));
 
         $parts = MultipartParser::parse($request);
-        // Booleans serialize as "true"/"false" text parts.
-        self::assertSame('true', MultipartParser::named($parts, 'allow_new_enroll')[0]['body']);
+        self::assertSame(['user_01h8x9y2z3a4b5c6d7e8f9g0h1'], array_column(MultipartParser::named($parts, 'user_id'), 'body'));
+        // allow_new_enroll is a token grant: it is on the token request, not in the job body.
+        self::assertCount(0, MultipartParser::named($parts, 'allow_new_enroll'));
+        self::assertSame('true', MultipartParser::named(MultipartParser::parse($mock->request(0)), 'allow_new_enroll')[0]['body']);
     }
 
     public function testAuthenticationSendsUserIdInBodyNotHeader(): void
@@ -475,6 +481,7 @@ final class GoldenFixtureTest extends TestCase
                 'job_id' => 'job_01h8x9y2z3a4b5c6d7e8f9g0h1',
                 'user_id' => 'user_01h8x9y2z3a4b5c6d7e8f9g0h1',
                 'message' => 'Job completed',
+                'created_at' => '2026-07-07T12:34:56.000Z',
             ])),
         ]);
 
@@ -491,6 +498,7 @@ final class GoldenFixtureTest extends TestCase
         self::assertTrue($status->isComplete);
         self::assertSame('clear', $status->status);
         self::assertSame('Job completed', $status->message);
+        self::assertSame('2026-07-07T12:34:56.000Z', $status->createdAt);
     }
 
     public function testReplayWithOverrideSendsOneMultipartCallbackUrlPart(): void
@@ -687,6 +695,19 @@ final class GoldenFixtureTest extends TestCase
 
         self::assertSame('success', $response->lastCheckStatus);
         self::assertSame('online', $response->lastKnownStatus);
+    }
+
+    public function testIdStatusSendsSandboxStatusWhenGiven(): void
+    {
+        $mock = new MockClient([MockClient::tokenResponse(), new Response(200, [], (string) json_encode(['last_known_status' => 'offline']))]);
+
+        $response = $mock->client->services->idStatus(country: 'NG', idType: 'NIN', sandboxStatus: 'offline');
+
+        self::assertSame(
+            'https://testapi.smileidentity.com/v3/services/id_status?country=NG&id_type=NIN&sandbox_status=offline',
+            (string) $mock->request(1)->getUri(),
+        );
+        self::assertSame('offline', $response->lastKnownStatus);
     }
 
     public function testResetIdNumberRateLimitGoldenRequest(): void

@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `JobStatus::$createdAt`, from the `created_at` field that
+  `GET /v3/status/{job_id}` always returns: when the API generated the status
+  response.
+- `services->idStatus` takes an optional `sandboxStatus` argument, for sandbox
+  only. It fakes the provider's state: `online` (the default), `interruption`,
+  `offline` or `no_data` (a 400 no-data error). Production ignores it but
+  still rejects a value not on that list.
+
+### Changed
+
+- `userId` is sent in the request body instead of the legacy `User-ID` header
+  on `enhancedKyc->verify`, `enhancedKyc->verifySync`, `documents->verify`,
+  `documents->verifyEnhanced`, `documents->verifyResidency`,
+  `biometricKyc->verify` and `biometric->enroll`. `documents->verifyResidency`
+  already sent the body field and now stops sending the header. The token still
+  carries the same `user_id`. Method signatures are unchanged.
+- `documents->verify`, `documents->verifyEnhanced`,
+  `documents->verifyResidency` and `biometricKyc->verify` no longer send the
+  `SmileID-Partner-ID` header. The API ignored it there, because the token
+  names the partner. The token request still sends it.
+- `allowNewEnroll: true` on `biometric->enroll` and `biometric->compare` now
+  takes effect: a passing job replaces the enrolled user's selfie. Until now
+  the SDK sent it in the job body, where the API discards it, so check any call
+  that passes it before you upgrade. It is a token grant, so the SDK now sends
+  it on the `POST /v3/token` request, as it does `useEnrolledImage`. It needs
+  `userId`, which the SDK binds into the same token, and throws a
+  `ValidationError` before any request without one or for a value other than
+  `true`, `false` or `null`. Its parameter type is widened from `?bool` to
+  `mixed` so that a caller without `strict_types` cannot have a value such as
+  `'false'` coerced to `true`. A token request with both
+  `allowNewEnroll` and `useEnrolledImage` throws a `ValidationError` too.
+
 ## [13.6.0] - 2026-12-09
 
 ### Added
