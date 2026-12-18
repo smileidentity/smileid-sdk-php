@@ -44,6 +44,7 @@ final class DocumentsResource
      * @param BinaryInput|string|resource|null $documentBack
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      * @param bool $useEnrolledImage only a literal true grants; requires userId
      */
     public function verify(
@@ -60,6 +61,7 @@ final class DocumentsResource
         ?array $metadata = null,
         ?string $userId = null,
         mixed $useEnrolledImage = false,
+        ?array $deviceDetails = null,
     ): AcceptedResponse {
         return $this->submit(
             enhanced: false,
@@ -74,6 +76,7 @@ final class DocumentsResource
             callbackUrl: $callbackUrl,
             partnerParams: $partnerParams,
             metadata: $metadata,
+            deviceDetails: $deviceDetails,
             userId: $userId,
             useEnrolledImage: $useEnrolledImage,
         );
@@ -87,6 +90,7 @@ final class DocumentsResource
      * @param BinaryInput|string|resource|null $documentBack
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      * @param bool $useEnrolledImage only a literal true grants; requires userId
      */
     public function verifyEnhanced(
@@ -103,6 +107,7 @@ final class DocumentsResource
         ?array $metadata = null,
         ?string $userId = null,
         mixed $useEnrolledImage = false,
+        ?array $deviceDetails = null,
     ): AcceptedResponse {
         return $this->submit(
             enhanced: true,
@@ -117,6 +122,7 @@ final class DocumentsResource
             callbackUrl: $callbackUrl,
             partnerParams: $partnerParams,
             metadata: $metadata,
+            deviceDetails: $deviceDetails,
             userId: $userId,
             useEnrolledImage: $useEnrolledImage,
         );
@@ -134,6 +140,7 @@ final class DocumentsResource
      * @param BinaryInput|string|resource|null $documentBack
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      * @param bool $useEnrolledImage only a literal true grants; requires userId
      */
     public function verifyResidency(
@@ -151,6 +158,7 @@ final class DocumentsResource
         ?array $metadata = null,
         ?string $userId = null,
         mixed $useEnrolledImage = false,
+        ?array $deviceDetails = null,
     ): AcceptedResponse {
         if ($idType !== 'PASSPORT') {
             throw new ValidationError('idType must be PASSPORT for residency document verification.');
@@ -172,6 +180,7 @@ final class DocumentsResource
             'consent' => $consent,
             'partner_params' => $partnerParams,
             'metadata' => $metadata,
+            'device_details' => $deviceDetails,
         ], $userId);
 
         return AcceptedResponse::fromArray($data);
@@ -185,6 +194,7 @@ final class DocumentsResource
      * @param BinaryInput|string|resource|null $documentBack
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      */
     private function submit(
         bool $enhanced,
@@ -201,6 +211,7 @@ final class DocumentsResource
         ?array $metadata,
         ?string $userId,
         mixed $useEnrolledImage,
+        ?array $deviceDetails,
     ): AcceptedResponse {
         $transport = $this->transportFor($useEnrolledImage, $userId);
         UserDetails::validate($userDetails);
@@ -218,6 +229,7 @@ final class DocumentsResource
             'consent' => $consent,
             'partner_params' => $partnerParams,
             'metadata' => $metadata,
+            'device_details' => $deviceDetails,
         ], $userId, $enhanced);
 
         return AcceptedResponse::fromArray($data);
