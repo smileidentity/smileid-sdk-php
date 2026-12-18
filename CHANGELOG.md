@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.7.0] - 2026-12-18
+
 ### Added
 
 - `JobStatus::$createdAt`, from the `created_at` field that
@@ -16,6 +18,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only. It fakes the provider's state: `online` (the default), `interruption`,
   `offline` or `no_data` (a 400 no-data error). Production ignores it but
   still rejects a value not on that list.
+- Every job-submitting method takes an optional `deviceDetails` argument, a
+  list of `['name' => 'ip', 'value' => '102.89.1.10']` entries describing the
+  end user's device as your server saw it. Smile ID reads only the `ip`
+  entry. It is sent as the `device_details` part, and you send either it or
+  `metadata`, not both. Covers `enhancedKyc`, `basicKyc`, `phone`, `address`,
+  `aml` (`oneTime`, `oneTimeSync`, `monitoring`), `biometricKyc`, `biometric`
+  (`enroll`, `authenticate`, `compare`) and `documents` (`verify`,
+  `verifyEnhanced`, `verifyResidency`).
+- `EnhancedKycResult` (from `enhancedKyc->verifySync`) exposes `deviceSignals`,
+  with the IP address sent in `device_details` and where it was. The same
+  `device_signals.device_details` is now returned by `basicKyc->verifySync`
+  and `aml->oneTimeSync` in their `deviceSignals`.
 
 ### Changed
 
@@ -213,7 +227,8 @@ First public release of the Smile ID PHP SDK.
   other host.
 - A typed error hierarchy, all extending `SmileIdentity\Errors\SmileIDError`.
 
-[Unreleased]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.6.0...HEAD
+[Unreleased]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.7.0...HEAD
+[13.7.0]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.6.0...v13.7.0
 [13.6.0]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.5.0...v13.6.0
 [13.5.0]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.4.0...v13.5.0
 [13.4.0]: https://github.com/smileidentity/smileid-sdk-php/compare/v13.3.0...v13.4.0
