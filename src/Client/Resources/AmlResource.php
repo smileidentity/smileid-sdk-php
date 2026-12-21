@@ -59,6 +59,7 @@ final class AmlResource
      * @param list<string>|null $aliases
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      */
     public function oneTime(
         array $countries,
@@ -73,6 +74,7 @@ final class AmlResource
         ?string $userId = null,
         ?array $partnerParams = null,
         ?array $metadata = null,
+        ?array $deviceDetails = null,
     ): AcceptedResponse {
         $this->validate($countries, $fullName, $birthYear, $aliases, $userDetails);
         Url::requireHttpsCallback($callbackUrl);
@@ -93,6 +95,7 @@ final class AmlResource
             $partnerParams,
             $metadata,
             null,
+            $deviceDetails,
         ));
     }
 
@@ -110,6 +113,7 @@ final class AmlResource
      * @param list<string>|null $aliases
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      */
     public function oneTimeSync(
         array $countries,
@@ -125,6 +129,7 @@ final class AmlResource
         ?array $partnerParams = null,
         ?array $metadata = null,
         ?string $idempotencyKey = null,
+        ?array $deviceDetails = null,
     ): OneTimeAmlResult {
         $this->validate($countries, $fullName, $birthYear, $aliases, $userDetails);
         Url::requireHttpsCallback($callbackUrl);
@@ -147,6 +152,7 @@ final class AmlResource
             $partnerParams,
             $metadata,
             $idempotencyKey,
+            $deviceDetails,
         );
 
         return OneTimeAmlResult::fromArray($data, JobId::fromHeaders($headers), $headers);
@@ -161,6 +167,7 @@ final class AmlResource
      * @param list<string>|null $aliases
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      */
     public function monitoring(
         array $countries,
@@ -175,6 +182,7 @@ final class AmlResource
         ?string $userId = null,
         ?array $partnerParams = null,
         ?array $metadata = null,
+        ?array $deviceDetails = null,
     ): AcceptedResponse {
         if ($fullName === null && $searchExistingUser !== true) {
             throw new ValidationError('fullName is required unless searchExistingUser is true.');
@@ -199,6 +207,7 @@ final class AmlResource
             $callbackUrl ?? $this->config->defaultCallbackUrl,
             $partnerParams,
             $metadata,
+            $deviceDetails,
         ));
     }
 

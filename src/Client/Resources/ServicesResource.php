@@ -44,9 +44,14 @@ final class ServicesResource
         );
     }
 
-    public function idStatus(string $country, string $idType): IdStatusResponse
+    /**
+     * @param string|null $sandboxStatus sandbox only: fakes the provider's
+     *     state, one of online (the default), interruption, offline or no_data
+     *     (a 400 error). Production ignores it but rejects any other value.
+     */
+    public function idStatus(string $country, string $idType, ?string $sandboxStatus = null): IdStatusResponse
     {
-        return IdStatusResponse::fromArray(Operations::idStatus($this->transport, $country, $idType));
+        return IdStatusResponse::fromArray(Operations::idStatus($this->transport, $country, $idType, $sandboxStatus));
     }
 
     /**

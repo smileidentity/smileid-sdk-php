@@ -28,29 +28,37 @@ final class BiometricResource
     }
 
     /**
+     * user_id goes in the body. With `allowNewEnroll: true` a passing job
+     * replaces the enrolled user's selfie; it needs `userId` and is bound into
+     * this job's token, never sent in the body.
+     *
      * @param BinaryInput|string|resource $selfieImage
      * @param array<int, BinaryInput|string|resource> $livenessImages 6–8 images
      * @param array<string, mixed> $userDetails
+     * @param bool|null $allowNewEnroll only a literal true grants; requires userId
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      */
     public function enroll(
         mixed $selfieImage,
         array $livenessImages,
         Consent $consent,
         array $userDetails,
-        ?bool $allowNewEnroll = null,
+        mixed $allowNewEnroll = null,
         ?string $callbackUrl = null,
         int|float|null $sandboxResult = null,
         ?array $partnerParams = null,
         ?array $metadata = null,
         ?string $userId = null,
+        ?array $deviceDetails = null,
     ): AcceptedResponse {
         UserDetails::validate($userDetails);
         Url::requireHttpsCallback($callbackUrl);
 
-        $data = Operations::registration($this->transport, [
-            'allow_new_enroll' => $allowNewEnroll,
+        self::requireUserIdForAllowNewEnroll($allowNewEnroll, $userId);
+
+        $data = Operations::registration($allowNewEnroll === true ? $this->transport->withAllowNewEnrollGrant() : $this->transport, [
             'sandbox_result' => $sandboxResult,
             'callback_url' => $callbackUrl ?? $this->config->defaultCallbackUrl,
             'selfie_image' => $selfieImage,
@@ -59,6 +67,7 @@ final class BiometricResource
             'consent' => $consent,
             'partner_params' => $partnerParams,
             'metadata' => $metadata,
+            'device_details' => $deviceDetails,
         ], $userId);
 
         return AcceptedResponse::fromArray($data);
@@ -70,6 +79,7 @@ final class BiometricResource
      * @param array<int, BinaryInput|string|resource> $livenessImages 6–8 images
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      */
     public function authenticate(
         string $userId,
@@ -81,6 +91,7 @@ final class BiometricResource
         int|float|null $sandboxResult = null,
         ?array $partnerParams = null,
         ?array $metadata = null,
+        ?array $deviceDetails = null,
     ): AcceptedResponse {
         UserDetails::validate($userDetails);
         Url::requireHttpsCallback($callbackUrl);
@@ -99,6 +110,7 @@ final class BiometricResource
             'consent' => $consent,
             'partner_params' => $partnerParams,
             'metadata' => $metadata,
+            'device_details' => $deviceDetails,
         ]);
 
         return AcceptedResponse::fromArray($data);
@@ -109,8 +121,10 @@ final class BiometricResource
      * @param BinaryInput|string|resource $comparisonImage
      * @param array<string, mixed> $userDetails
      * @param array<int, BinaryInput|string|resource>|null $livenessImages 6–8 images
+     * @param bool|null $allowNewEnroll only a literal true grants; requires userId
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      */
     public function compare(
         mixed $selfieImage,
@@ -119,21 +133,23 @@ final class BiometricResource
         Consent $consent,
         array $userDetails,
         ?array $livenessImages = null,
-        ?bool $allowNewEnroll = null,
+        mixed $allowNewEnroll = null,
         ?string $userId = null,
         ?string $callbackUrl = null,
         int|float|null $sandboxResult = null,
         ?array $partnerParams = null,
         ?array $metadata = null,
+        ?array $deviceDetails = null,
     ): AcceptedResponse {
         UserDetails::validate($userDetails);
         Url::requireHttpsCallback($callbackUrl);
 
         // comparison_image_type is passed through verbatim: the server owns
         // that 400 (fleet decision).
-        $data = Operations::compare($this->transport, [
+        self::requireUserIdForAllowNewEnroll($allowNewEnroll, $userId);
+
+        $data = Operations::compare($allowNewEnroll === true ? $this->transport->withAllowNewEnrollGrant() : $this->transport, [
             'comparison_image_type' => $comparisonImageType,
-            'allow_new_enroll' => $allowNewEnroll,
             'user_id_body' => $userId,
             'sandbox_result' => $sandboxResult,
             'callback_url' => $callbackUrl ?? $this->config->defaultCallbackUrl,
@@ -144,8 +160,27 @@ final class BiometricResource
             'consent' => $consent,
             'partner_params' => $partnerParams,
             'metadata' => $metadata,
+            'device_details' => $deviceDetails,
         ]);
 
         return AcceptedResponse::fromArray($data);
+    }
+
+    /**
+     * allow_new_enroll is a token grant bound to one user, so it needs user_id.
+     * Checked before the images are read into the request body. The parameter
+     * is `mixed`, not `?bool`, because a caller without strict_types would have
+     * a value such as `'false'` coerced to true, granting the replacement.
+     *
+     * @phpstan-assert bool|null $allowNewEnroll
+     */
+    private static function requireUserIdForAllowNewEnroll(mixed $allowNewEnroll, ?string $userId): void
+    {
+        if ($allowNewEnroll !== null && !is_bool($allowNewEnroll)) {
+            throw new ValidationError('allow_new_enroll must be true or false.');
+        }
+        if ($allowNewEnroll === true && ($userId === null || trim($userId) === '')) {
+            throw new ValidationError('user_id is required when allow_new_enroll is true.');
+        }
     }
 }

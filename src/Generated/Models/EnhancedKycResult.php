@@ -36,6 +36,9 @@ final class EnhancedKycResult
      * @param array<string, mixed>|null $consent the ISO 27560 consent record
      * @param array<string, mixed>|null $antifraud fraud risk score and
      *     triggered indicator groups; null when none was scored
+     * @param array<string, mixed>|null $deviceSignals device signals for the
+     *     job; `device_details` holds the IP address sent with the request and
+     *     where it was, and is null when the request sent none
      */
     public function __construct(
         public readonly string $status,
@@ -55,6 +58,7 @@ final class EnhancedKycResult
         public readonly ?array $userProvidedInfo = null,
         public readonly ?array $consent = null,
         public readonly ?array $antifraud = null,
+        public readonly ?array $deviceSignals = null,
     ) {
     }
 
@@ -87,6 +91,7 @@ final class EnhancedKycResult
             userProvidedInfo: self::object($data['user_provided_info'] ?? null),
             consent: self::object($data['consent'] ?? null),
             antifraud: self::object($data['antifraud'] ?? null),
+            deviceSignals: self::object($data['device_signals'] ?? null),
         );
     }
 

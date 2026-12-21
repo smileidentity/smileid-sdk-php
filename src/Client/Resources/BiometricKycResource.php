@@ -14,7 +14,7 @@ use SmileIdentity\Helpers\BinaryInput;
 use SmileIdentity\Helpers\Url;
 use SmileIdentity\Helpers\UserDetails;
 
-/** biometric_kyc.verify → POST /v3/biometric_kyc (requires SmileID-Partner-ID header). */
+/** biometric_kyc.verify → POST /v3/biometric_kyc (user_id goes in the body). */
 final class BiometricKycResource
 {
     public function __construct(
@@ -34,6 +34,7 @@ final class BiometricKycResource
      * @param array<string, mixed> $userDetails
      * @param array<string, mixed>|null $partnerParams
      * @param array<int, mixed>|null $metadata
+     * @param list<array{name: string, value: string}>|null $deviceDetails the end user's device details, as your server saw them; Smile ID reads only the `ip` entry. Send either this or `metadata`, not both
      */
     public function verify(
         Consent $consent,
@@ -49,6 +50,7 @@ final class BiometricKycResource
         ?array $partnerParams = null,
         ?array $metadata = null,
         ?string $userId = null,
+        ?array $deviceDetails = null,
     ): AcceptedResponse {
         if (!is_bool($useEnrolledImage)) {
             throw new ValidationError('use_enrolled_image must be a bool.');
@@ -76,6 +78,7 @@ final class BiometricKycResource
             'consent' => $consent,
             'partner_params' => $partnerParams,
             'metadata' => $metadata,
+            'device_details' => $deviceDetails,
         ], $userId);
 
         return AcceptedResponse::fromArray($data);
